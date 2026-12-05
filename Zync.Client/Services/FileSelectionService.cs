@@ -1,0 +1,56 @@
+using Zync.Contracts.Models;
+
+namespace Zync.Client.Services;
+
+public class FileSelectionService : IFileSelectionService
+{
+    public Task<IReadOnlyList<TransferItem>> PickFilesAsync()
+        => PickInternalAsync(options: null, isImage: false);
+
+    public Task<IReadOnlyList<TransferItem>> PickImagesAsync()
+    {
+        var options = new PickOptions
+        {
+            PickerTitle = "Select images",
+            FileTypes = FilePickerFileType.Images
+        };
+        return PickInternalAsync(options, isImage: true);
+    }
+
+    private static async Task<IReadOnlyList<TransferItem>> PickInternalAsync(PickOptions? options, bool isImage)
+    {
+        var results = options is null
+            ? await FilePicker.Default.PickMultipleAsync()
+            : await FilePicker.Default.PickMultipleAsync(options);
+
+        if (results is null)
+            return Array.Empty<TransferItem>();
+
+        var items = new List<TransferItem>();
+
+        foreach (var result in results)
+        {
+            if (result is null)
+                continue;
+
+            long sizeBytes = await GetFileSizeAsync(result);
+            string fileName = result.FileName;
+            string extension = Path.GetExtension(fileName);
+
+            items.Add(TransferItem.FromFile(fileName, extension, result.FullPath, sizeBytes, isImage));
+        }
+
+        return items;
+    }
+
+    private static async Task<long> GetFileSizeAsync(FileResult result)
+    {
+        if (!string.IsNullOrWhiteSpace(result.FullPath) && File.Exists(result.FullPath))
+        {
+            return new FileInfo(result.FullPath).Length;
+        }
+
+        await using var stream = await result.OpenReadAsync();
+        return stream.CanSeek ? stream.Length : 0;
+    }
+}

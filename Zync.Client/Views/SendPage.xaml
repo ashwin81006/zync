@@ -3,23 +3,297 @@
     x:Class="Zync.Client.Views.SendPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="Send Files">
+    xmlns:models="clr-namespace:Zync.Contracts.Models;assembly=Zync.Contracts"
+    xmlns:vm="clr-namespace:Zync.Client.ViewModels"
+    x:DataType="vm:SendViewModel"
+    Title="{Binding PageTitle}"
+    BackgroundColor="#F8FAFC">
 
-    <VerticalStackLayout
-        Padding="25"
-        Spacing="15"
-        VerticalOptions="Center">
+    <Grid
+        RowDefinitions="Auto,Auto,*,Auto"
+        Padding="24"
+        RowSpacing="16"
+        MaximumWidthRequest="760"
+        HorizontalOptions="Fill">
 
-        <Label
-            Text="Send files"
-            FontSize="28"
-            FontAttributes="Bold"
-            HorizontalOptions="Center" />
+        <!-- Header & Mode-Specific Primary Action -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <Label
+                    Text="{Binding PageTitle}"
+                    FontSize="22"
+                    FontAttributes="Bold"
+                    TextColor="#0F172A" />
+                <Label
+                    Text="{Binding ModeSubtitle}"
+                    FontSize="12"
+                    TextColor="#2563EB"
+                    FontAttributes="Bold" />
+                <Label
+                    Text="{Binding ItemCountLabel}"
+                    FontSize="13"
+                    TextColor="#64748B" />
+            </VerticalStackLayout>
 
-        <Label
-            Text="File selection will be implemented here."
-            HorizontalOptions="Center" />
+            <Button
+                Grid.Column="1"
+                Text="Clear"
+                IsVisible="{Binding HasItems}"
+                IsEnabled="{Binding CanEditBatch}"
+                Command="{Binding ClearBatchCommand}"
+                BackgroundColor="White"
+                TextColor="#475569"
+                BorderColor="#E2E8F0"
+                BorderWidth="1"
+                CornerRadius="12"
+                Padding="14,10"
+                VerticalOptions="Center" />
 
-    </VerticalStackLayout>
+            <Button
+                Grid.Column="2"
+                Text="{Binding PickerButtonText}"
+                IsVisible="{Binding IsBinaryMode}"
+                Command="{Binding PickBinaryItemsCommand}"
+                BackgroundColor="#2563EB"
+                TextColor="White"
+                FontAttributes="Bold"
+                CornerRadius="12"
+                Padding="16,10"
+                VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Link / Text Input Card (shown only in LinkOrText mode while batch is editable) -->
+        <Border
+            Grid.Row="1"
+            IsVisible="{Binding IsLinkOrTextMode}"
+            IsEnabled="{Binding CanEditBatch}"
+            BackgroundColor="White"
+            Stroke="#E2E8F0"
+            StrokeThickness="1"
+            Padding="16"
+            StrokeShape="RoundRectangle 16">
+            <VerticalStackLayout Spacing="10">
+                <Editor
+                    Text="{Binding TextOrLinkInput}"
+                    Placeholder="Paste a URL (https://...) or any text snippet..."
+                    TextColor="#0F172A"
+                    PlaceholderColor="#94A3B8"
+                    BackgroundColor="Transparent"
+                    HeightRequest="96"
+                    AutoSize="TextChanges" />
+
+                <Button
+                    Text="+ Add to batch"
+                    Command="{Binding AddTextOrLinkCommand}"
+                    BackgroundColor="#2563EB"
+                    TextColor="White"
+                    FontAttributes="Bold"
+                    CornerRadius="10"
+                    Padding="18,10"
+                    HorizontalOptions="End" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Empty State -->
+        <Border
+            Grid.Row="2"
+            IsVisible="{Binding IsEmpty}"
+            BackgroundColor="White"
+            Stroke="#E2E8F0"
+            StrokeThickness="1"
+            Padding="32"
+            StrokeShape="RoundRectangle 20"
+            VerticalOptions="Center">
+            <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
+                <Border
+                    WidthRequest="56"
+                    HeightRequest="56"
+                    BackgroundColor="#EFF6FF"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 16"
+                    HorizontalOptions="Center">
+                    <Path
+                        Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"
+                        Fill="#2563EB"
+                        WidthRequest="26"
+                        HeightRequest="26"
+                        Aspect="Uniform"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center" />
+                </Border>
+
+                <Label
+                    Text="{Binding EmptyTitle}"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    TextColor="#0F172A"
+                    HorizontalOptions="Center" />
+
+                <Label
+                    Text="{Binding EmptyDescription}"
+                    FontSize="13"
+                    TextColor="#64748B"
+                    HorizontalTextAlignment="Center" />
+
+                <Button
+                    Text="{Binding PickerButtonText}"
+                    IsVisible="{Binding IsBinaryMode}"
+                    Command="{Binding PickBinaryItemsCommand}"
+                    BackgroundColor="#2563EB"
+                    TextColor="White"
+                    FontAttributes="Bold"
+                    CornerRadius="12"
+                    Padding="22,12"
+                    HorizontalOptions="Center" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Single-Type Batch Items List -->
+        <CollectionView
+            Grid.Row="2"
+            IsVisible="{Binding HasItems}"
+            ItemsSource="{Binding SelectedItems}"
+            SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+            </CollectionView.ItemsLayout>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:TransferItem">
+                    <Border
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        Padding="14,12"
+                        StrokeShape="RoundRectangle 14">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border
+                                WidthRequest="46"
+                                HeightRequest="46"
+                                BackgroundColor="#EFF6FF"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 10"
+                                VerticalOptions="Center">
+                                <Label
+                                    Text="{Binding BadgeLabel}"
+                                    FontSize="10"
+                                    FontAttributes="Bold"
+                                    TextColor="#2563EB"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                            </Border>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    Text="{Binding DisplayTitle}"
+                                    FontSize="14"
+                                    FontAttributes="Bold"
+                                    TextColor="#0F172A"
+                                    LineBreakMode="TailTruncation" />
+                                <Label
+                                    Text="{Binding DisplaySubtitle}"
+                                    FontSize="12"
+                                    TextColor="#64748B"
+                                    LineBreakMode="MiddleTruncation" />
+                            </VerticalStackLayout>
+
+                            <Button
+                                Grid.Column="2"
+                                Text="✕"
+                                FontSize="14"
+                                BackgroundColor="#F1F5F9"
+                                TextColor="#475569"
+                                WidthRequest="36"
+                                HeightRequest="36"
+                                MinimumWidthRequest="36"
+                                MinimumHeightRequest="36"
+                                Padding="0"
+                                CornerRadius="18"
+                                VerticalOptions="Center"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SendViewModel}}, Path=RemoveItemCommand}"
+                                CommandParameter="{Binding .}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Batch Summary & Validation Footer -->
+        <VerticalStackLayout Grid.Row="3" Spacing="10">
+            <Border
+                IsVisible="{Binding HasValidationMessage}"
+                BackgroundColor="#FEF2F2"
+                Stroke="#FECACA"
+                StrokeThickness="1"
+                Padding="14,10"
+                StrokeShape="RoundRectangle 12">
+                <Label
+                    Text="{Binding ValidationMessage}"
+                    FontSize="13"
+                    TextColor="#B91C1C" />
+            </Border>
+
+            <Border
+                IsVisible="{Binding HasStatusMessage}"
+                BackgroundColor="#EFF6FF"
+                Stroke="#BFDBFE"
+                StrokeThickness="1"
+                Padding="14,10"
+                StrokeShape="RoundRectangle 12">
+                <Label
+                    Text="{Binding StatusMessage}"
+                    FontSize="13"
+                    TextColor="#1D4ED8" />
+            </Border>
+
+            <Border
+                BackgroundColor="White"
+                Stroke="#E2E8F0"
+                StrokeThickness="1"
+                Padding="16"
+                StrokeShape="RoundRectangle 16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label
+                            Text="Total batch size"
+                            FontSize="12"
+                            TextColor="#64748B" />
+                        <Label
+                            Text="{Binding FormattedTotalSize}"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            TextColor="#0F172A" />
+                    </VerticalStackLayout>
+
+                    <Button
+                        Grid.Column="1"
+                        Text="Scan QR to send →"
+                        IsVisible="{Binding CanEditBatch}"
+                        Command="{Binding PrepareAndScanCommand}"
+                        BackgroundColor="#2563EB"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        Padding="20,12"
+                        VerticalOptions="Center" />
+
+                    <Button
+                        Grid.Column="1"
+                        Text="Cancel session"
+                        IsVisible="{Binding HasActiveSenderSession}"
+                        Command="{Binding CancelSessionCommand}"
+                        BackgroundColor="#FEF2F2"
+                        TextColor="#B91C1C"
+                        BorderColor="#FECACA"
+                        BorderWidth="1"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        Padding="20,12"
+                        VerticalOptions="Center" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+
+    </Grid>
 
 </ContentPage>

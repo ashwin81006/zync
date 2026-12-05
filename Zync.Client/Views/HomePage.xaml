@@ -3,70 +3,164 @@
     x:Class="Zync.Client.Views.HomePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="Home"
-    BackgroundColor="#F8FAFC">
+    xmlns:vm="clr-namespace:Zync.Client.ViewModels"
+    x:DataType="vm:HomeViewModel"
+    BackgroundColor="#F8FAFC"
+    Shell.NavBarIsVisible="False">
 
     <VisualStateManager.VisualStateGroups>
         <VisualStateGroup x:Name="WindowWidthStates">
-            <VisualState x:Name="Narrow">
+            <!-- Mobile / Narrow (< 820) -->
+            <VisualState x:Name="Compact">
                 <VisualState.StateTriggers>
                     <AdaptiveTrigger MinWindowWidth="0" />
                 </VisualState.StateTriggers>
                 <VisualState.Setters>
-                    <Setter TargetName="MainContainer" Property="VerticalStackLayout.Padding" Value="20,20" />
-                    <Setter TargetName="CardsGrid" Property="Grid.ColumnDefinitions" Value="*" />
-                    <Setter TargetName="CardsGrid" Property="Grid.RowDefinitions" Value="Auto,Auto" />
-                    <Setter TargetName="ReceiveCard" Property="Grid.Row" Value="1" />
-                    <Setter TargetName="ReceiveCard" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="MainGrid" Property="Grid.ColumnDefinitions" Value="*" />
+                    <Setter TargetName="MainGrid" Property="Grid.RowDefinitions" Value="Auto,Auto,Auto,Auto" />
+                    <Setter TargetName="MainGrid" Property="Grid.Padding" Value="20,24" />
+                    <Setter TargetName="MainGrid" Property="Grid.RowSpacing" Value="20" />
+                    <Setter TargetName="MainGrid" Property="Grid.ColumnSpacing" Value="0" />
+
+                    <Setter TargetName="LeftPanelBg" Property="VisualElement.IsVisible" Value="False" />
+                    <Setter TargetName="LeftPanelDivider" Property="VisualElement.IsVisible" Value="False" />
+                    <Setter TargetName="DesktopActionsHeader" Property="VisualElement.IsVisible" Value="False" />
+                    <Setter TargetName="MobileSettingsBtn" Property="VisualElement.IsVisible" Value="True" />
+                    <Setter TargetName="DesktopWorkflowCard" Property="VisualElement.IsVisible" Value="False" />
+                    <Setter TargetName="DesktopQrPanel" Property="VisualElement.IsVisible" Value="False" />
+
+                    <Setter TargetName="HeaderBar" Property="Grid.Row" Value="0" />
+                    <Setter TargetName="HeaderBar" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="HeaderBar" Property="Grid.Margin" Value="0" />
+
+                    <Setter TargetName="IntroSection" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="IntroSection" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="IntroSection" Property="VerticalStackLayout.Margin" Value="0" />
+                    <Setter TargetName="HeroTitle" Property="Label.FontSize" Value="26" />
+
+                    <Setter TargetName="RightWorkspace" Property="Grid.Row" Value="2" />
+                    <Setter TargetName="RightWorkspace" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="RightWorkspace" Property="Grid.RowSpan" Value="1" />
+                    <Setter TargetName="RightWorkspace" Property="Grid.Padding" Value="0" />
+
+                    <Setter TargetName="SendGrid" Property="Grid.ColumnDefinitions" Value="*" />
+                    <Setter TargetName="SendGrid" Property="Grid.RowDefinitions" Value="Auto,Auto,Auto" />
+                    <Setter TargetName="SendImagesCard" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="SendImagesCard" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="SendTextCard" Property="Grid.Row" Value="2" />
+                    <Setter TargetName="SendTextCard" Property="Grid.Column" Value="0" />
+
+                    <Setter TargetName="StatusCard" Property="Grid.Row" Value="3" />
+                    <Setter TargetName="StatusCard" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="StatusCard" Property="Border.Margin" Value="0" />
                 </VisualState.Setters>
             </VisualState>
 
-            <VisualState x:Name="Wide">
+            <!-- Desktop / Wide (>= 820) -->
+            <VisualState x:Name="Desktop">
                 <VisualState.StateTriggers>
-                    <AdaptiveTrigger MinWindowWidth="640" />
+                    <AdaptiveTrigger MinWindowWidth="820" />
                 </VisualState.StateTriggers>
                 <VisualState.Setters>
-                    <Setter TargetName="MainContainer" Property="VerticalStackLayout.Padding" Value="32,28" />
-                    <Setter TargetName="CardsGrid" Property="Grid.ColumnDefinitions" Value="*,*" />
-                    <Setter TargetName="CardsGrid" Property="Grid.RowDefinitions" Value="Auto" />
-                    <Setter TargetName="ReceiveCard" Property="Grid.Row" Value="0" />
-                    <Setter TargetName="ReceiveCard" Property="Grid.Column" Value="1" />
+                    <Setter TargetName="MainGrid" Property="Grid.ColumnDefinitions" Value="340,*" />
+                    <Setter TargetName="MainGrid" Property="Grid.RowDefinitions" Value="Auto,*,Auto" />
+                    <Setter TargetName="MainGrid" Property="Grid.Padding" Value="0" />
+                    <Setter TargetName="MainGrid" Property="Grid.RowSpacing" Value="0" />
+                    <Setter TargetName="MainGrid" Property="Grid.ColumnSpacing" Value="0" />
+
+                    <Setter TargetName="LeftPanelBg" Property="VisualElement.IsVisible" Value="True" />
+                    <Setter TargetName="LeftPanelDivider" Property="VisualElement.IsVisible" Value="True" />
+                    <Setter TargetName="DesktopActionsHeader" Property="VisualElement.IsVisible" Value="True" />
+                    <Setter TargetName="MobileSettingsBtn" Property="VisualElement.IsVisible" Value="False" />
+                    <Setter TargetName="DesktopWorkflowCard" Property="VisualElement.IsVisible" Value="True" />
+                    <Setter TargetName="DesktopQrPanel" Property="VisualElement.IsVisible" Value="True" />
+
+                    <Setter TargetName="HeaderBar" Property="Grid.Row" Value="0" />
+                    <Setter TargetName="HeaderBar" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="HeaderBar" Property="Grid.Margin" Value="28,28,28,0" />
+
+                    <Setter TargetName="IntroSection" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="IntroSection" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="IntroSection" Property="VerticalStackLayout.Margin" Value="28,24,28,20" />
+                    <Setter TargetName="HeroTitle" Property="Label.FontSize" Value="28" />
+
+                    <Setter TargetName="RightWorkspace" Property="Grid.Row" Value="0" />
+                    <Setter TargetName="RightWorkspace" Property="Grid.Column" Value="1" />
+                    <Setter TargetName="RightWorkspace" Property="Grid.RowSpan" Value="3" />
+                    <Setter TargetName="RightWorkspace" Property="Grid.Padding" Value="36,28" />
+
+                    <Setter TargetName="SendGrid" Property="Grid.ColumnDefinitions" Value="*,*,*" />
+                    <Setter TargetName="SendGrid" Property="Grid.RowDefinitions" Value="Auto" />
+                    <Setter TargetName="SendImagesCard" Property="Grid.Row" Value="0" />
+                    <Setter TargetName="SendImagesCard" Property="Grid.Column" Value="1" />
+                    <Setter TargetName="SendTextCard" Property="Grid.Row" Value="0" />
+                    <Setter TargetName="SendTextCard" Property="Grid.Column" Value="2" />
+
+                    <Setter TargetName="StatusCard" Property="Grid.Row" Value="2" />
+                    <Setter TargetName="StatusCard" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="StatusCard" Property="Border.Margin" Value="28,0,28,28" />
                 </VisualState.Setters>
             </VisualState>
         </VisualStateGroup>
     </VisualStateManager.VisualStateGroups>
 
-    <ScrollView>
-        <VerticalStackLayout
-            x:Name="MainContainer"
-            Padding="20,20"
-            Spacing="20"
-            HorizontalOptions="Fill"
-            VerticalOptions="Start">
+    <ScrollView VerticalOptions="Fill">
+        <Grid
+            x:Name="MainGrid"
+            Padding="20,24"
+            ColumnDefinitions="*"
+            RowDefinitions="Auto,Auto,Auto,Auto"
+            RowSpacing="20"
+            VerticalOptions="Fill">
+
+            <!-- Full-height white left sidebar background on Desktop -->
+            <BoxView
+                x:Name="LeftPanelBg"
+                Grid.Row="0"
+                Grid.RowSpan="3"
+                Grid.Column="0"
+                IsVisible="False"
+                Color="White" />
+
+            <BoxView
+                x:Name="LeftPanelDivider"
+                Grid.Row="0"
+                Grid.RowSpan="3"
+                Grid.Column="0"
+                IsVisible="False"
+                WidthRequest="1"
+                Color="#E2E8F0"
+                HorizontalOptions="End" />
 
             <!-- Header -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+            <Grid
+                x:Name="HeaderBar"
+                Grid.Row="0"
+                Grid.Column="0"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="12">
+                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                     <Label
-                        Text="Share without limits."
-                        FontSize="26"
+                        Text="Zync."
+                        FontSize="28"
                         FontAttributes="Bold"
-                        TextColor="#0F172A" />
+                        TextColor="#2563EB" />
 
                     <Label
-                        Text="Move files between your devices, effortlessly."
-                        FontSize="14"
+                        Text="Peer-to-peer content transfer"
+                        FontSize="12"
                         TextColor="#64748B" />
                 </VerticalStackLayout>
 
                 <Border
+                    x:Name="MobileSettingsBtn"
                     Grid.Column="1"
-                    WidthRequest="42"
-                    HeightRequest="42"
+                    WidthRequest="44"
+                    HeightRequest="44"
                     BackgroundColor="White"
                     Stroke="#E2E8F0"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 21"
+                    StrokeShape="RoundRectangle 22"
                     VerticalOptions="Center">
                     <Border.Shadow>
                         <Shadow Brush="#0F172A" Offset="0,2" Radius="6" Opacity="0.05" />
@@ -82,143 +176,427 @@
                 </Border>
             </Grid>
 
-            <!-- Action Cards (1 column on phone, 2 columns on PC) -->
+            <!-- Introduction & Desktop Quick Guide -->
+            <VerticalStackLayout
+                x:Name="IntroSection"
+                Grid.Row="1"
+                Grid.Column="0"
+                Spacing="20"
+                VerticalOptions="Start">
+                <VerticalStackLayout Spacing="6">
+                    <Label
+                        x:Name="HeroTitle"
+                        Text="Share without limits."
+                        FontSize="26"
+                        FontAttributes="Bold"
+                        TextColor="#0F172A" />
+
+                    <Label
+                        Text="Move files, images, links, and text between your devices."
+                        FontSize="14"
+                        TextColor="#64748B" />
+                </VerticalStackLayout>
+
+                <!-- Shown on Desktop (>= 820) -->
+                <VerticalStackLayout
+                    x:Name="DesktopWorkflowCard"
+                    IsVisible="False"
+                    Spacing="14">
+                    <Label
+                        Text="HOW IT WORKS"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        TextColor="#94A3B8" />
+
+                    <HorizontalStackLayout Spacing="12">
+                        <Border
+                            WidthRequest="24"
+                            HeightRequest="24"
+                            BackgroundColor="#EFF6FF"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 12"
+                            VerticalOptions="Start">
+                            <Label
+                                Text="1"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#2563EB"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+                        <Label
+                            Text="Show a temporary QR code on the receiver"
+                            FontSize="13"
+                            TextColor="#475569"
+                            VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <HorizontalStackLayout Spacing="12">
+                        <Border
+                            WidthRequest="24"
+                            HeightRequest="24"
+                            BackgroundColor="#EFF6FF"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 12"
+                            VerticalOptions="Start">
+                            <Label
+                                Text="2"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#2563EB"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+                        <Label
+                            Text="Pick files, images, or text on the sender"
+                            FontSize="13"
+                            TextColor="#475569"
+                            VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <HorizontalStackLayout Spacing="12">
+                        <Border
+                            WidthRequest="24"
+                            HeightRequest="24"
+                            BackgroundColor="#EFF6FF"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 12"
+                            VerticalOptions="Start">
+                            <Label
+                                Text="3"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#2563EB"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+                        <Label
+                            Text="Approve, verify integrity, and auto-close"
+                            FontSize="13"
+                            TextColor="#475569"
+                            VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+            <!-- Right Workspace (Desktop) / Actions (Mobile) -->
             <Grid
-                x:Name="CardsGrid"
-                ColumnDefinitions="*"
-                RowDefinitions="Auto,Auto"
-                ColumnSpacing="16"
+                x:Name="RightWorkspace"
+                Grid.Row="2"
+                Grid.Column="0"
+                RowDefinitions="Auto,Auto,Auto,*"
                 RowSpacing="16">
 
-                <!-- Send Card -->
-                <Border
-                    x:Name="SendCard"
+                <!-- Desktop Top Bar inside Right Workspace -->
+                <Grid
+                    x:Name="DesktopActionsHeader"
                     Grid.Row="0"
-                    Grid.Column="0"
-                    BackgroundColor="#2563EB"
-                    StrokeThickness="0"
-                    Padding="22"
-                    StrokeShape="RoundRectangle 20">
-                    <Border.Shadow>
-                        <Shadow Brush="#2563EB" Offset="0,8" Radius="20" Opacity="0.22" />
-                    </Border.Shadow>
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnSendTapped" />
-                    </Border.GestureRecognizers>
+                    IsVisible="False"
+                    ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label
+                            Text="Send content"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            TextColor="#0F172A" />
+                        <Label
+                            Text="Choose one content type per transfer batch."
+                            FontSize="13"
+                            TextColor="#64748B" />
+                    </VerticalStackLayout>
 
-                    <VerticalStackLayout Spacing="16">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border
+                        Grid.Column="1"
+                        WidthRequest="44"
+                        HeightRequest="44"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 22"
+                        VerticalOptions="Center">
+                        <Border.Shadow>
+                            <Shadow Brush="#0F172A" Offset="0,2" Radius="6" Opacity="0.05" />
+                        </Border.Shadow>
+                        <Path
+                            Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
+                            Fill="#475569"
+                            WidthRequest="20"
+                            HeightRequest="20"
+                            Aspect="Uniform"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center" />
+                    </Border>
+                </Grid>
+
+                <!-- 3 Focused Send Cards (Files, Images, Link / Text) -->
+                <Grid
+                    x:Name="SendGrid"
+                    Grid.Row="1"
+                    ColumnDefinitions="*"
+                    RowDefinitions="Auto,Auto,Auto"
+                    ColumnSpacing="12"
+                    RowSpacing="12">
+
+                    <!-- Send Files -->
+                    <Border
+                        x:Name="SendFilesCard"
+                        Grid.Row="0"
+                        Grid.Column="0"
+                        BackgroundColor="#2563EB"
+                        StrokeThickness="0"
+                        Padding="18"
+                        StrokeShape="RoundRectangle 16">
+                        <Border.Shadow>
+                            <Shadow Brush="#2563EB" Offset="0,6" Radius="14" Opacity="0.18" />
+                        </Border.Shadow>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NavigateToSendFilesCommand}" />
+                        </Border.GestureRecognizers>
+
+                        <VerticalStackLayout Spacing="10">
                             <Border
-                                WidthRequest="44"
-                                HeightRequest="44"
+                                WidthRequest="36"
+                                HeightRequest="36"
                                 BackgroundColor="#3B82F6"
                                 StrokeThickness="0"
-                                StrokeShape="RoundRectangle 12">
+                                StrokeShape="RoundRectangle 10"
+                                HorizontalOptions="Start">
                                 <Path
-                                    Data="M7,17L17,7M17,7H9M17,7V15"
-                                    Stroke="White"
-                                    StrokeThickness="2.2"
-                                    StrokeLineCap="Round"
-                                    StrokeLineJoin="Round"
-                                    WidthRequest="20"
-                                    HeightRequest="20"
+                                    Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"
+                                    Fill="White"
+                                    WidthRequest="18"
+                                    HeightRequest="18"
                                     Aspect="Uniform"
                                     HorizontalOptions="Center"
                                     VerticalOptions="Center" />
                             </Border>
 
-                            <Border
-                                Grid.Column="2"
-                                BackgroundColor="#1D4ED8"
-                                StrokeThickness="0"
-                                Padding="12,6"
-                                StrokeShape="RoundRectangle 14"
-                                VerticalOptions="Center">
-                                <Label
-                                    Text="Send →"
-                                    FontSize="13"
-                                    FontAttributes="Bold"
-                                    TextColor="White" />
-                            </Border>
-                        </Grid>
-
-                        <VerticalStackLayout Spacing="4">
                             <Label
                                 Text="Send files"
-                                FontSize="22"
+                                FontSize="17"
                                 FontAttributes="Bold"
                                 TextColor="White" />
 
                             <Label
-                                Text="Scan a QR code to choose files and send them to another device."
-                                FontSize="14"
+                                Text="PDFs, docs, videos"
+                                FontSize="12"
                                 TextColor="#DBEAFE" />
                         </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </Border>
+                    </Border>
 
-                <!-- Receive Card -->
-                <Border
-                    x:Name="ReceiveCard"
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    BackgroundColor="White"
-                    Stroke="#E2E8F0"
-                    StrokeThickness="1"
-                    Padding="22"
-                    StrokeShape="RoundRectangle 20">
-                    <Border.Shadow>
-                        <Shadow Brush="#0F172A" Offset="0,4" Radius="14" Opacity="0.05" />
-                    </Border.Shadow>
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnReceiveTapped" />
-                    </Border.GestureRecognizers>
+                    <!-- Send Images -->
+                    <Border
+                        x:Name="SendImagesCard"
+                        Grid.Row="1"
+                        Grid.Column="0"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        Padding="18"
+                        StrokeShape="RoundRectangle 16">
+                        <Border.Shadow>
+                            <Shadow Brush="#0F172A" Offset="0,4" Radius="10" Opacity="0.04" />
+                        </Border.Shadow>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NavigateToSendImagesCommand}" />
+                        </Border.GestureRecognizers>
 
-                    <VerticalStackLayout Spacing="16">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
+                        <VerticalStackLayout Spacing="10">
                             <Border
-                                WidthRequest="44"
-                                HeightRequest="44"
+                                WidthRequest="36"
+                                HeightRequest="36"
                                 BackgroundColor="#EFF6FF"
                                 StrokeThickness="0"
-                                StrokeShape="RoundRectangle 12">
+                                StrokeShape="RoundRectangle 10"
+                                HorizontalOptions="Start">
                                 <Path
-                                    Data="M3,11H11V3H3V11ZM5,5H9V9H5V5ZM3,21H11V13H3V21ZM5,15H9V19H5V15ZM13,3V11H21V3H13ZM19,9H15V5H19V9ZM13,13H15V15H13V13ZM15,15H17V17H15V15ZM17,13H19V15H17V13ZM19,15H21V17H19V15ZM17,17H19V19H17V17ZM19,19H21V21H19V19ZM15,19H17V21H15V19ZM13,17H15V19H13V17Z"
+                                    Data="M8.5,13.5L11,16.5L14.5,12L19,18H5M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19Z"
                                     Fill="#2563EB"
-                                    WidthRequest="20"
-                                    HeightRequest="20"
+                                    WidthRequest="18"
+                                    HeightRequest="18"
                                     Aspect="Uniform"
                                     HorizontalOptions="Center"
                                     VerticalOptions="Center" />
                             </Border>
 
-                            <Border
-                                Grid.Column="2"
-                                BackgroundColor="#F1F5F9"
-                                StrokeThickness="0"
-                                Padding="12,6"
-                                StrokeShape="RoundRectangle 14"
-                                VerticalOptions="Center">
-                                <Label
-                                    Text="Receive →"
-                                    FontSize="13"
-                                    FontAttributes="Bold"
-                                    TextColor="#2563EB" />
-                            </Border>
-                        </Grid>
-
-                        <VerticalStackLayout Spacing="4">
                             <Label
-                                Text="Receive files"
-                                FontSize="22"
+                                Text="Send images"
+                                FontSize="17"
                                 FontAttributes="Bold"
                                 TextColor="#0F172A" />
 
                             <Label
-                                Text="Display your temporary QR code to receive files from another device."
-                                FontSize="14"
+                                Text="Photos &amp; screenshots"
+                                FontSize="12"
                                 TextColor="#64748B" />
                         </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Send Link / Text -->
+                    <Border
+                        x:Name="SendTextCard"
+                        Grid.Row="2"
+                        Grid.Column="0"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        Padding="18"
+                        StrokeShape="RoundRectangle 16">
+                        <Border.Shadow>
+                            <Shadow Brush="#0F172A" Offset="0,4" Radius="10" Opacity="0.04" />
+                        </Border.Shadow>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NavigateToSendTextCommand}" />
+                        </Border.GestureRecognizers>
+
+                        <VerticalStackLayout Spacing="10">
+                            <Border
+                                WidthRequest="36"
+                                HeightRequest="36"
+                                BackgroundColor="#EFF6FF"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 10"
+                                HorizontalOptions="Start">
+                                <Path
+                                    Data="M3.9,12C3.9,10.29 5.29,8.9 7,8.9H11V7H7A5,5 0 0,0 2,12A5,5 0 0,0 7,17H11V15.1H7C5.29,15.1 3.9,13.71 3.9,12M8,13H16V11H8V13M17,7H13V8.9H17C18.71,8.9 20.1,10.29 20.1,12C20.1,13.71 18.71,15.1 17,15.1H13V17H17A5,5 0 0,0 22,12A5,5 0 0,0 17,7Z"
+                                    Fill="#2563EB"
+                                    WidthRequest="18"
+                                    HeightRequest="18"
+                                    Aspect="Uniform"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                            </Border>
+
+                            <Label
+                                Text="Send link / text"
+                                FontSize="17"
+                                FontAttributes="Bold"
+                                TextColor="#0F172A" />
+
+                            <Label
+                                Text="URLs, notes, snippets"
+                                FontSize="12"
+                                TextColor="#64748B" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                </Grid>
+
+                <!-- Unified Receive Card -->
+                <Border
+                    x:Name="ReceiveCard"
+                    Grid.Row="2"
+                    BackgroundColor="White"
+                    Stroke="#E2E8F0"
+                    StrokeThickness="1"
+                    Padding="20"
+                    StrokeShape="RoundRectangle 16">
+                    <Border.Shadow>
+                        <Shadow Brush="#0F172A" Offset="0,4" Radius="12" Opacity="0.05" />
+                    </Border.Shadow>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding NavigateToReceiveCommand}" />
+                    </Border.GestureRecognizers>
+
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <Border
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            BackgroundColor="#EFF6FF"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 12"
+                            VerticalOptions="Center">
+                            <Path
+                                Data="M3,11H11V3H3V11ZM5,5H9V9H5V5ZM3,21H11V13H3V21ZM5,15H9V19H5V15ZM13,3V11H21V3H13ZM19,9H15V5H19V9ZM13,13H15V15H13V13ZM15,15H17V17H15V15ZM17,13H19V15H17V13ZM19,15H21V17H19V15ZM17,17H19V19H17V17ZM19,19H21V21H19V19ZM15,19H17V21H15V19ZM13,17H15V19H13V17Z"
+                                Fill="#2563EB"
+                                WidthRequest="20"
+                                HeightRequest="20"
+                                Aspect="Uniform"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label
+                                Text="Receive content"
+                                FontSize="18"
+                                FontAttributes="Bold"
+                                TextColor="#0F172A" />
+
+                            <Label
+                                Text="Show a temporary QR code to receive files, images, links, or text."
+                                FontSize="13"
+                                TextColor="#64748B" />
+                        </VerticalStackLayout>
+
+                        <Border
+                            Grid.Column="2"
+                            BackgroundColor="#F1F5F9"
+                            StrokeThickness="0"
+                            Padding="12,6"
+                            StrokeShape="RoundRectangle 12"
+                            VerticalOptions="Center">
+                            <Label
+                                Text="Show QR →"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#2563EB" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Desktop Receive QR Preview Panel -->
+                <Border
+                    x:Name="DesktopQrPanel"
+                    Grid.Row="3"
+                    IsVisible="False"
+                    BackgroundColor="White"
+                    Stroke="#E2E8F0"
+                    StrokeThickness="1"
+                    Padding="24"
+                    StrokeShape="RoundRectangle 18">
+                    <Border.Shadow>
+                        <Shadow Brush="#0F172A" Offset="0,4" Radius="14" Opacity="0.04" />
+                    </Border.Shadow>
+
+                    <VerticalStackLayout
+                        Spacing="12"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center">
+                        <Border
+                            WidthRequest="136"
+                            HeightRequest="136"
+                            BackgroundColor="#F8FAFC"
+                            Stroke="#CBD5E1"
+                            StrokeThickness="1.5"
+                            StrokeDashArray="6,4"
+                            StrokeShape="RoundRectangle 16"
+                            HorizontalOptions="Center">
+                            <VerticalStackLayout
+                                Spacing="8"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center">
+                                <Path
+                                    Data="M3,11H11V3H3V11ZM5,5H9V9H5V5ZM3,21H11V13H3V21ZM5,15H9V19H5V15ZM13,3V11H21V3H13ZM19,9H15V5H19V9ZM13,13H15V15H13V13ZM15,15H17V17H15V15ZM17,13H19V15H17V13ZM19,15H21V17H19V15ZM17,17H19V19H17V17ZM19,19H21V21H19V19ZM15,19H17V21H15V19ZM13,17H15V19H13V17Z"
+                                    Fill="#94A3B8"
+                                    WidthRequest="44"
+                                    HeightRequest="44"
+                                    Aspect="Uniform"
+                                    HorizontalOptions="Center" />
+                                <Label
+                                    Text="QR preview"
+                                    FontSize="11"
+                                    FontAttributes="Bold"
+                                    TextColor="#64748B"
+                                    HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Label
+                            Text="Tap Receive content above to generate a temporary QR code."
+                            FontSize="13"
+                            TextColor="#64748B"
+                            HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -226,14 +604,18 @@
 
             <!-- Connection Status -->
             <Border
-                BackgroundColor="White"
+                x:Name="StatusCard"
+                Grid.Row="3"
+                Grid.Column="0"
+                BackgroundColor="#F8FAFC"
                 Stroke="#E2E8F0"
                 StrokeThickness="1"
                 Padding="16,12"
-                StrokeShape="RoundRectangle 14">
+                StrokeShape="RoundRectangle 14"
+                VerticalOptions="End">
                 <Grid ColumnDefinitions="*,Auto">
                     <Label
-                        Text="Connection status"
+                        Text="Session status"
                         FontSize="13"
                         TextColor="#64748B"
                         VerticalOptions="Center" />
@@ -243,23 +625,23 @@
                         Spacing="8"
                         VerticalOptions="Center">
                         <BoxView
-                            Color="#22C55E"
+                            Color="#94A3B8"
                             WidthRequest="8"
                             HeightRequest="8"
                             CornerRadius="4"
                             VerticalOptions="Center" />
 
                         <Label
-                            Text="Ready"
+                            Text="{Binding StatusText}"
                             FontSize="13"
-                            TextColor="#16A34A"
+                            TextColor="#475569"
                             FontAttributes="Bold"
                             VerticalOptions="Center" />
                     </HorizontalStackLayout>
                 </Grid>
             </Border>
 
-        </VerticalStackLayout>
+        </Grid>
     </ScrollView>
 
 </ContentPage>

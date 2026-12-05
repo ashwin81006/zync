@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Zync.Client.Views.QrScannerPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.Maui.Controls"
+    xmlns:vm="clr-namespace:Zync.Client.ViewModels"
+    x:DataType="vm:QrScannerViewModel"
+    Title="Scan QR Code"
+    BackgroundColor="#F8FAFC">
+
+    <ScrollView>
+        <VerticalStackLayout
+            Padding="24"
+            Spacing="18"
+            MaximumWidthRequest="560"
+            HorizontalOptions="Fill"
+            VerticalOptions="Center">
+
+            <!-- Camera Viewfinder (active on Android/iOS when camera permission granted) -->
+            <Border
+                IsVisible="{Binding IsCameraActive}"
+                HeightRequest="320"
+                BackgroundColor="#0F172A"
+                Stroke="#334155"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 20">
+                <zxing:CameraBarcodeReaderView
+                    x:Name="BarcodeReader"
+                    IsDetecting="{Binding IsCameraActive}"
+                    BarcodesDetected="OnBarcodesDetected" />
+            </Border>
+
+            <!-- Camera Unavailable Card (Windows / denied permission) -->
+            <Border
+                IsVisible="{Binding ShowCameraUnavailableCard}"
+                BackgroundColor="White"
+                Stroke="#E2E8F0"
+                StrokeThickness="1"
+                Padding="28"
+                StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
+                    <Border
+                        WidthRequest="56"
+                        HeightRequest="56"
+                        BackgroundColor="#EFF6FF"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16"
+                        HorizontalOptions="Center">
+                        <Path
+                            Data="M4,4H9V6H6V9H4V4M15,4H20V9H18V6H15V4M4,15H6V18H9V20H4V15M18,15H20V20H15V18H18V15Z"
+                            Fill="#2563EB"
+                            WidthRequest="28"
+                            HeightRequest="28"
+                            Aspect="Uniform"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center" />
+                    </Border>
+
+                    <Label
+                        Text="Camera scanner"
+                        FontSize="18"
+                        FontAttributes="Bold"
+                        TextColor="#0F172A"
+                        HorizontalOptions="Center" />
+
+                    <Label
+                        Text="{Binding StatusMessage}"
+                        FontSize="13"
+                        TextColor="#64748B"
+                        HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Active Camera Status -->
+            <Label
+                IsVisible="{Binding IsCameraActive}"
+                Text="{Binding StatusMessage}"
+                FontSize="13"
+                TextColor="#475569"
+                HorizontalTextAlignment="Center" />
+
+            <!-- Error Banner -->
+            <Border
+                IsVisible="{Binding HasErrorMessage}"
+                BackgroundColor="#FEF2F2"
+                Stroke="#FECACA"
+                StrokeThickness="1"
+                Padding="14,10"
+                StrokeShape="RoundRectangle 12">
+                <Label
+                    Text="{Binding ErrorMessage}"
+                    FontSize="13"
+                    TextColor="#B91C1C"
+                    HorizontalTextAlignment="Center" />
+            </Border>
+
+            <Button
+                Text="Cancel"
+                Command="{Binding CancelCommand}"
+                BackgroundColor="White"
+                TextColor="#475569"
+                BorderColor="#E2E8F0"
+                BorderWidth="1"
+                FontAttributes="Bold"
+                CornerRadius="12"
+                Padding="22,12"
+                HorizontalOptions="Center" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

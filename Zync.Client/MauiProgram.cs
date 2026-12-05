@@ -1,4 +1,8 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
+using ZXing.Net.Maui.Controls;
+using Zync.Client.Services;
+using Zync.Client.ViewModels;
+using Zync.Client.Views;
 
 namespace Zync.Client;
 
@@ -9,11 +13,26 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
+			.UseBarcodeReader()
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
+
+		builder.Services.AddSingleton<IFileSelectionService, FileSelectionService>();
+		builder.Services.AddSingleton<ISessionService, SessionService>();
+		builder.Services.AddSingleton<IQrService, QrService>();
+		builder.Services.AddSingleton<IConnectionService, SignalRConnectionService>();
+
+		builder.Services.AddTransient<HomeViewModel>();
+		builder.Services.AddTransient<HomePage>();
+		builder.Services.AddTransient<SendViewModel>();
+		builder.Services.AddTransient<SendPage>();
+		builder.Services.AddTransient<ReceiveViewModel>();
+		builder.Services.AddTransient<ReceivePage>();
+		builder.Services.AddTransient<QrScannerViewModel>();
+		builder.Services.AddTransient<QrScannerPage>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

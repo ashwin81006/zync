@@ -5,43 +5,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:Zync.Client.Views"
     Title="Zync"
-    FlyoutBehavior="{OnIdiom Phone=Flyout, Default=Locked}"
-    FlyoutWidth="220"
-    FlyoutBackgroundColor="#FFFFFF">
+    FlyoutBehavior="Disabled">
 
-    <Shell.FlyoutHeader>
-        <VerticalStackLayout Padding="20,24,20,12" Spacing="4">
-            <Label
-                Text="Zync."
-                FontSize="26"
-                FontAttributes="Bold"
-                TextColor="#2563EB" />
-            <Label
-                Text="Peer-to-peer file transfer"
-                FontSize="12"
-                TextColor="#64748B" />
-        </VerticalStackLayout>
-    </Shell.FlyoutHeader>
-
-    <FlyoutItem Title="Home" Route="HomePage">
-        <ShellContent
-            Title="Home"
-            ContentTemplate="{DataTemplate views:HomePage}"
-            Route="HomePageContent" />
-    </FlyoutItem>
-
-    <FlyoutItem Title="Send files" Route="SendPage">
-        <ShellContent
-            Title="Send files"
-            ContentTemplate="{DataTemplate views:SendPage}"
-            Route="SendPageContent" />
-    </FlyoutItem>
-
-    <FlyoutItem Title="Receive files" Route="ReceivePage">
-        <ShellContent
-            Title="Receive files"
-            ContentTemplate="{DataTemplate views:ReceivePage}"
-            Route="ReceivePageContent" />
-    </FlyoutItem>
+    <ShellContent
+        Title="Home"
+        ContentTemplate="{DataTemplate views:HomePage}"
+        Route="HomePage" />
 
 </Shell>

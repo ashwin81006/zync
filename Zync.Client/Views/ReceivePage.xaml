@@ -3,23 +3,252 @@
     x:Class="Zync.Client.Views.ReceivePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="Receive Files">
+    xmlns:models="clr-namespace:Zync.Contracts.Models;assembly=Zync.Contracts"
+    xmlns:vm="clr-namespace:Zync.Client.ViewModels"
+    x:DataType="vm:ReceiveViewModel"
+    Title="Receive Content"
+    BackgroundColor="#F8FAFC">
 
-    <VerticalStackLayout
-        Padding="25"
-        Spacing="15"
-        VerticalOptions="Center">
+    <ScrollView>
+        <VerticalStackLayout
+            Padding="24"
+            Spacing="18"
+            MaximumWidthRequest="580"
+            HorizontalOptions="Fill"
+            VerticalOptions="Center">
 
-        <Label
-            Text="Receive files"
-            FontSize="28"
-            FontAttributes="Bold"
-            HorizontalOptions="Center" />
+            <Border
+                BackgroundColor="White"
+                Stroke="#E2E8F0"
+                StrokeThickness="1"
+                Padding="28"
+                StrokeShape="RoundRectangle 20">
+                <Border.Shadow>
+                    <Shadow Brush="#0F172A" Offset="0,4" Radius="14" Opacity="0.05" />
+                </Border.Shadow>
 
-        <Label
-            Text="QR code generation will be implemented here."
-            HorizontalOptions="Center" />
+                <VerticalStackLayout Spacing="18" HorizontalOptions="Center">
+                    <!-- Placeholder when Idle -->
+                    <Border
+                        IsVisible="{Binding CanStartSession}"
+                        WidthRequest="220"
+                        HeightRequest="220"
+                        BackgroundColor="#F8FAFC"
+                        Stroke="#CBD5E1"
+                        StrokeThickness="1.5"
+                        StrokeDashArray="6,4"
+                        StrokeShape="RoundRectangle 18"
+                        HorizontalOptions="Center">
+                        <VerticalStackLayout
+                            Spacing="10"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center">
+                            <Path
+                                Data="M3,11H11V3H3V11ZM5,5H9V9H5V5ZM3,21H11V13H3V21ZM5,15H9V19H5V15ZM13,3V11H21V3H13ZM19,9H15V5H19V9ZM13,13H15V15H13V13ZM15,15H17V17H15V15ZM17,13H19V15H17V13ZM19,15H21V17H19V15ZM17,17H19V19H17V17ZM19,19H21V21H19V19ZM15,19H17V21H15V19ZM13,17H15V19H13V17Z"
+                                Fill="#2563EB"
+                                WidthRequest="56"
+                                HeightRequest="56"
+                                Aspect="Uniform"
+                                HorizontalOptions="Center" />
+                            <Label
+                                Text="One-time QR code"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#64748B"
+                                HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </Border>
 
-    </VerticalStackLayout>
+                    <!-- Live Generated QR Code Image (valid until scanned) -->
+                    <Border
+                        IsVisible="{Binding HasQrImage}"
+                        WidthRequest="236"
+                        HeightRequest="236"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        Padding="12"
+                        StrokeShape="RoundRectangle 18"
+                        HorizontalOptions="Center">
+                        <Image
+                            Source="{Binding QrImageSource}"
+                            WidthRequest="210"
+                            HeightRequest="210"
+                            Aspect="AspectFit" />
+                    </Border>
+
+                    <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                        <Label
+                            Text="{Binding SessionStateLabel}"
+                            FontSize="20"
+                            FontAttributes="Bold"
+                            TextColor="#0F172A"
+                            HorizontalOptions="Center" />
+
+                        <Label
+                            Text="{Binding SessionIdLabel}"
+                            FontSize="12"
+                            FontAttributes="Bold"
+                            TextColor="#2563EB"
+                            HorizontalOptions="Center" />
+
+                        <Label
+                            Text="{Binding InstructionLabel}"
+                            FontSize="13"
+                            TextColor="#64748B"
+                            HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+
+                    <!-- Server URL Configuration (for local network testing) -->
+                    <VerticalStackLayout
+                        IsVisible="{Binding CanStartSession}"
+                        Spacing="4"
+                        HorizontalOptions="Fill">
+                        <Label
+                            Text="Zync Server URL"
+                            FontSize="12"
+                            FontAttributes="Bold"
+                            TextColor="#475569" />
+                        <Border
+                            BackgroundColor="#F8FAFC"
+                            Stroke="#E2E8F0"
+                            StrokeThickness="1"
+                            Padding="10,4"
+                            StrokeShape="RoundRectangle 10">
+                            <Entry
+                                Text="{Binding ServerUrlInput}"
+                                Placeholder="http://192.168.1.10:5050"
+                                TextColor="#0F172A"
+                                PlaceholderColor="#94A3B8"
+                                BackgroundColor="Transparent"
+                                Keyboard="Url" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Incoming Batch Approval Prompt -->
+                    <Border
+                        IsVisible="{Binding HasPendingBatch}"
+                        BackgroundColor="#F8FAFC"
+                        Stroke="#BFDBFE"
+                        StrokeThickness="1"
+                        Padding="16"
+                        StrokeShape="RoundRectangle 16"
+                        HorizontalOptions="Fill">
+                        <VerticalStackLayout Spacing="12">
+                            <Label
+                                Text="Incoming batch approval"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                TextColor="#0F172A" />
+
+                            <Label
+                                Text="{Binding PendingBatchSummary}"
+                                FontSize="13"
+                                FontAttributes="Bold"
+                                TextColor="#2563EB" />
+
+                            <CollectionView
+                                ItemsSource="{Binding IncomingItems}"
+                                MaximumHeightRequest="180"
+                                SelectionMode="None">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:TransferItemMetadataDto">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="0,4">
+                                            <Border
+                                                BackgroundColor="#EFF6FF"
+                                                StrokeThickness="0"
+                                                Padding="8,4"
+                                                StrokeShape="RoundRectangle 6"
+                                                VerticalOptions="Center">
+                                                <Label
+                                                    Text="{Binding BadgeLabel}"
+                                                    FontSize="10"
+                                                    FontAttributes="Bold"
+                                                    TextColor="#2563EB" />
+                                            </Border>
+                                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                                <Label
+                                                    Text="{Binding DisplayTitle}"
+                                                    FontSize="13"
+                                                    FontAttributes="Bold"
+                                                    TextColor="#0F172A"
+                                                    LineBreakMode="TailTruncation" />
+                                                <Label
+                                                    Text="{Binding DisplaySubtitle}"
+                                                    FontSize="11"
+                                                    TextColor="#64748B"
+                                                    LineBreakMode="MiddleTruncation" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+
+                            <HorizontalStackLayout Spacing="10" HorizontalOptions="End">
+                                <Button
+                                    Text="Reject"
+                                    Command="{Binding RejectBatchCommand}"
+                                    BackgroundColor="#FEF2F2"
+                                    TextColor="#B91C1C"
+                                    BorderColor="#FECACA"
+                                    BorderWidth="1"
+                                    FontAttributes="Bold"
+                                    CornerRadius="10"
+                                    Padding="16,10" />
+
+                                <Button
+                                    Text="Approve batch"
+                                    Command="{Binding ApproveBatchCommand}"
+                                    BackgroundColor="#16A34A"
+                                    TextColor="White"
+                                    FontAttributes="Bold"
+                                    CornerRadius="10"
+                                    Padding="18,10" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border
+                        IsVisible="{Binding HasErrorMessage}"
+                        BackgroundColor="#FEF2F2"
+                        Stroke="#FECACA"
+                        StrokeThickness="1"
+                        Padding="12,8"
+                        StrokeShape="RoundRectangle 10">
+                        <Label
+                            Text="{Binding ErrorMessage}"
+                            FontSize="12"
+                            TextColor="#B91C1C"
+                            HorizontalTextAlignment="Center" />
+                    </Border>
+
+                    <Button
+                        Text="Start receiving session"
+                        IsVisible="{Binding CanStartSession}"
+                        Command="{Binding StartSessionCommand}"
+                        BackgroundColor="#2563EB"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        Padding="22,12"
+                        HorizontalOptions="Center" />
+
+                    <Button
+                        Text="Cancel session"
+                        IsVisible="{Binding HasActiveSession}"
+                        Command="{Binding CancelSessionCommand}"
+                        BackgroundColor="#FEF2F2"
+                        TextColor="#B91C1C"
+                        BorderColor="#FECACA"
+                        BorderWidth="1"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        Padding="22,12"
+                        HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
 
 </ContentPage>
