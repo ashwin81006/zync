@@ -11,39 +11,31 @@ public class ReceiveViewModel : BaseViewModel
     private readonly ISessionService _sessionService;
     private readonly IQrService _qrService;
     private readonly IConnectionService _connectionService;
+    private readonly ITransferService _transferService;
 
-    private string _serverUrlInput;
-    private string _sessionStateLabel = "Idle";
-    private string _sessionIdLabel = "No active session";
+    private CancellationTokenSource? _receiveCts;
+    private TransferApprovedDto? _activeApproval;
+    private readonly List<TransferItemMetadataDto> _expectedItems = new();
+    private readonly SemaphoreSlim _receiveGate = new(1, 1);
+
+    private string _sessionStateLabel = "Ready to receive";
     private string _instructionLabel = "Start a session to generate a one-time QR code.";
     private string? _errorMessage;
     private ImageSource? _qrImageSource;
     private bool _hasActiveSession;
     private bool _isBusy;
+    private bool _isReceiving;
+    private double _receiveProgress;
+    private string _receiveProgressText = string.Empty;
     private BatchMetadataDto? _pendingBatch;
 
     public ObservableCollection<TransferItemMetadataDto> IncomingItems { get; } = new();
-
-    public string ServerUrlInput
-    {
-        get => _serverUrlInput;
-        set
-        {
-            if (SetProperty(ref _serverUrlInput, value))
-                _connectionService.DefaultServerUrl = value;
-        }
-    }
+    public ObservableCollection<ReceivedItemResult> ReceivedItems { get; } = new();
 
     public string SessionStateLabel
     {
         get => _sessionStateLabel;
         set => SetProperty(ref _sessionStateLabel, value);
-    }
-
-    public string SessionIdLabel
-    {
-        get => _sessionIdLabel;
-        set => SetProperty(ref _sessionIdLabel, value);
     }
 
     public string InstructionLabel
@@ -94,6 +86,24 @@ public class ReceiveViewModel : BaseViewModel
         set => SetProperty(ref _isBusy, value);
     }
 
+    public bool IsReceiving
+    {
+        get => _isReceiving;
+        private set => SetProperty(ref _isReceiving, value);
+    }
+
+    public double ReceiveProgress
+    {
+        get => _receiveProgress;
+        private set => SetProperty(ref _receiveProgress, value);
+    }
+
+    public string ReceiveProgressText
+    {
+        get => _receiveProgressText;
+        private set => SetProperty(ref _receiveProgressText, value);
+    }
+
     public BatchMetadataDto? PendingBatch
     {
         get => _pendingBatch;
@@ -108,29 +118,34 @@ public class ReceiveViewModel : BaseViewModel
     }
 
     public bool HasPendingBatch => PendingBatch is not null;
+    public bool HasReceivedItems => ReceivedItems.Count > 0;
 
     public string PendingBatchSummary => PendingBatch is null
         ? string.Empty
-        : $"{PendingBatch.BatchType} batch · {PendingBatch.ItemCount} item(s) · {PendingBatch.FormattedTotalSize}";
+        : $"{PendingBatch.ItemCount} item(s) · {PendingBatch.FormattedTotalSize}";
 
     public ICommand StartSessionCommand { get; }
     public ICommand CancelSessionCommand { get; }
     public ICommand ApproveBatchCommand { get; }
     public ICommand RejectBatchCommand { get; }
+    public ICommand CopyReceivedTextCommand { get; }
+    public ICommand OpenReceivedItemCommand { get; }
 
     public ReceiveViewModel(
         ISessionService sessionService,
         IQrService qrService,
-        IConnectionService connectionService)
+        IConnectionService connectionService,
+        ITransferService transferService)
     {
         _sessionService = sessionService;
         _qrService = qrService;
         _connectionService = connectionService;
-        _serverUrlInput = _connectionService.DefaultServerUrl;
+        _transferService = transferService;
 
         _sessionService.SessionChanged += OnSessionChanged;
         _connectionService.PeerPaired += OnPeerPaired;
         _connectionService.BatchApprovalRequested += OnBatchApprovalRequested;
+        _connectionService.ItemAvailable += OnItemAvailable;
         _connectionService.SessionCancelled += OnRemoteCancelled;
         _connectionService.PeerDisconnected += OnRemoteCancelled;
 
@@ -138,6 +153,8 @@ public class ReceiveViewModel : BaseViewModel
         CancelSessionCommand = new Command(async () => await CancelSessionAsync());
         ApproveBatchCommand = new Command(async () => await ApproveBatchAsync());
         RejectBatchCommand = new Command(async () => await RejectBatchAsync());
+        CopyReceivedTextCommand = new Command<ReceivedItemResult>(async item => await CopyReceivedTextAsync(item));
+        OpenReceivedItemCommand = new Command<ReceivedItemResult>(async item => await OpenReceivedItemAsync(item));
 
         SyncFromSession(_sessionService.CurrentSession);
     }
@@ -150,18 +167,19 @@ public class ReceiveViewModel : BaseViewModel
         ErrorMessage = null;
         PendingBatch = null;
         IncomingItems.Clear();
+        ReceivedItems.Clear();
+        OnPropertyChanged(nameof(HasReceivedItems));
 
         try
         {
             IsBusy = true;
-            _connectionService.DefaultServerUrl = ServerUrlInput;
             var remote = await _connectionService.CreateReceiverSessionAsync();
             var session = _sessionService.CreateReceiverSession(remote.ServerUrl, remote.SessionId, remote.SessionToken);
             SyncFromSession(session);
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not connect to server ({ServerUrlInput}): {ex.Message}";
+            ErrorMessage = $"Could not start receiving session: {ex.Message}";
         }
         finally
         {
@@ -172,14 +190,14 @@ public class ReceiveViewModel : BaseViewModel
     private async Task CancelSessionAsync()
     {
         ErrorMessage = null;
+        _receiveCts?.Cancel();
 
         try
         {
             await _connectionService.CancelSessionAsync("Cancelled by receiver.");
             _sessionService.CancelSession("Cancelled by receiver.");
             _sessionService.ResetToIdle();
-            PendingBatch = null;
-            IncomingItems.Clear();
+            ResetTransferBuffers();
             SyncFromSession(_sessionService.CurrentSession);
         }
         catch (Exception ex)
@@ -194,11 +212,24 @@ public class ReceiveViewModel : BaseViewModel
 
         try
         {
-            await _connectionService.ApproveBatchAsync();
+            _activeApproval = await _connectionService.ApproveBatchAsync();
             _sessionService.ApproveBatch();
+            _sessionService.TransitionTo(SessionState.Transferring);
+
+            _expectedItems.Clear();
+            if (PendingBatch is not null)
+                _expectedItems.AddRange(PendingBatch.Items);
+
             PendingBatch = null;
             IncomingItems.Clear();
-            InstructionLabel = "Batch approved — ready for Phase 6 transfer.";
+            ReceivedItems.Clear();
+            OnPropertyChanged(nameof(HasReceivedItems));
+
+            _receiveCts = new CancellationTokenSource();
+            IsReceiving = true;
+            ReceiveProgress = 0;
+            ReceiveProgressText = $"Receiving 0 of {_expectedItems.Count}...";
+            InstructionLabel = "Receiving and verifying incoming items...";
         }
         catch (Exception ex)
         {
@@ -215,8 +246,7 @@ public class ReceiveViewModel : BaseViewModel
             await _connectionService.RejectBatchAsync("Batch rejected by receiver.");
             _sessionService.CancelSession("Batch rejected by receiver.");
             _sessionService.ResetToIdle();
-            PendingBatch = null;
-            IncomingItems.Clear();
+            ResetTransferBuffers();
             SyncFromSession(_sessionService.CurrentSession);
         }
         catch (Exception ex)
@@ -263,7 +293,81 @@ public class ReceiveViewModel : BaseViewModel
                 IncomingItems.Add(item);
 
             PendingBatch = batch;
-            InstructionLabel = "Incoming transfer request. Review and approve or reject.";
+            InstructionLabel = "Incoming transfer request. Review and approve or decline.";
+        });
+    }
+
+    private void OnItemAvailable(object? sender, UploadedItemDto uploaded)
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            await _receiveGate.WaitAsync();
+            try
+            {
+                if (_activeApproval is null || _receiveCts is null)
+                    return;
+
+                var metadata = _expectedItems.FirstOrDefault(i => i.Id == uploaded.ItemId);
+                if (metadata is null)
+                    return;
+
+                long totalExpectedBytes = Math.Max(_expectedItems.Sum(i => i.SizeBytes), 1);
+                long bytesBefore = ReceivedItems.Sum(r =>
+                    _expectedItems.FirstOrDefault(e => e.Id == r.ItemId)?.SizeBytes ?? 0);
+
+                var bytesProgress = new Progress<long>(bytesRead =>
+                {
+                    double fraction = Math.Clamp((double)(bytesBefore + bytesRead) / totalExpectedBytes, 0, 1);
+                    ReceiveProgress = fraction;
+                    ReceiveProgressText = $"Receiving {ReceivedItems.Count + 1} of {_expectedItems.Count}: {metadata.DisplayTitle}";
+                });
+
+                var result = await _transferService.ReceiveItemAsync(
+                    _connectionService.ActiveServerUrl,
+                    _activeApproval.SessionId,
+                    _activeApproval.TransferSecret,
+                    metadata,
+                    uploaded,
+                    bytesProgress,
+                    _receiveCts.Token);
+
+                ReceivedItems.Add(result);
+                OnPropertyChanged(nameof(HasReceivedItems));
+
+                ReceiveProgress = Math.Clamp((double)ReceivedItems.Count / Math.Max(_expectedItems.Count, 1), 0, 1);
+                ReceiveProgressText = $"Verified {ReceivedItems.Count} of {_expectedItems.Count}";
+
+                if (ReceivedItems.Count >= _expectedItems.Count)
+                {
+                    _sessionService.TransitionTo(SessionState.Verifying);
+                    await _connectionService.ConfirmBatchCompletedAsync();
+                    _sessionService.CompleteAndCloseSession();
+                    _sessionService.ResetToIdle();
+                    await _connectionService.DisconnectAsync();
+
+                    IsReceiving = false;
+                    ResetTransferBuffers();
+                    SessionStateLabel = "Transfer complete";
+                    InstructionLabel = "All items verified and saved. Session closed.";
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancelled by user
+            }
+            catch (Exception ex)
+            {
+                IsReceiving = false;
+                ErrorMessage = $"Verification failed: {ex.Message}";
+                await _connectionService.CancelSessionAsync(ex.Message);
+                _sessionService.CancelSession(ex.Message);
+                _sessionService.ResetToIdle();
+                ResetTransferBuffers();
+            }
+            finally
+            {
+                _receiveGate.Release();
+            }
         });
     }
 
@@ -271,6 +375,7 @@ public class ReceiveViewModel : BaseViewModel
     {
         MainThread.BeginInvokeOnMainThread(async () =>
         {
+            _receiveCts?.Cancel();
             await _connectionService.DisconnectAsync();
             if (_sessionService.CurrentSession.IsActive)
             {
@@ -278,10 +383,52 @@ public class ReceiveViewModel : BaseViewModel
                 _sessionService.ResetToIdle();
             }
 
-            PendingBatch = null;
-            IncomingItems.Clear();
+            IsReceiving = false;
+            ResetTransferBuffers();
             ErrorMessage = reason;
         });
+    }
+
+    private async Task CopyReceivedTextAsync(ReceivedItemResult? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.TextContent))
+            return;
+
+        await Clipboard.Default.SetTextAsync(item.TextContent);
+        InstructionLabel = "Copied to clipboard.";
+    }
+
+    private async Task OpenReceivedItemAsync(ReceivedItemResult? item)
+    {
+        if (item is null)
+            return;
+
+        try
+        {
+            if (item.Type == TransferItemType.Link && !string.IsNullOrWhiteSpace(item.TextContent))
+            {
+                await Launcher.Default.OpenAsync(item.TextContent);
+            }
+            else if (!string.IsNullOrWhiteSpace(item.SavedFilePath) && File.Exists(item.SavedFilePath))
+            {
+                await Launcher.Default.OpenAsync(new OpenFileRequest
+                {
+                    File = new ReadOnlyFile(item.SavedFilePath)
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not open item: {ex.Message}";
+        }
+    }
+
+    private void ResetTransferBuffers()
+    {
+        _activeApproval = null;
+        _expectedItems.Clear();
+        PendingBatch = null;
+        IncomingItems.Clear();
     }
 
     private void OnSessionChanged(object? sender, TransferSession session)
@@ -292,13 +439,16 @@ public class ReceiveViewModel : BaseViewModel
     private void SyncFromSession(TransferSession session)
     {
         HasActiveSession = session.IsActive;
-        SessionStateLabel = session.State == SessionState.Idle
-            ? "Idle"
-            : $"{session.State} ({session.Role})";
-
-        SessionIdLabel = string.IsNullOrWhiteSpace(session.SessionId)
-            ? "No active session"
-            : $"Session: {session.SessionId}";
+        SessionStateLabel = session.State switch
+        {
+            SessionState.Idle => HasReceivedItems ? "Transfer complete" : "Ready to receive",
+            SessionState.WaitingForScan => "Waiting for scan",
+            SessionState.Paired => "Device connected",
+            SessionState.AwaitingApproval => "Incoming request",
+            SessionState.Transferring => "Receiving items",
+            SessionState.Verifying => "Verifying batch",
+            _ => session.State.ToString()
+        };
 
         if (session.IsQrValid)
         {
@@ -310,13 +460,14 @@ public class ReceiveViewModel : BaseViewModel
         else if (session.IsActive && session.IsQrConsumed)
         {
             QrImageSource = null;
-            if (!HasPendingBatch && session.State == SessionState.Paired)
-                InstructionLabel = "Connection established — QR code invalidated. Waiting for sender batch...";
+            if (!HasPendingBatch && !IsReceiving && session.State == SessionState.Paired)
+                InstructionLabel = "Connected — waiting for sender to submit items...";
         }
         else
         {
             QrImageSource = null;
-            InstructionLabel = "Start a session to generate a one-time QR code.";
+            if (!HasReceivedItems)
+                InstructionLabel = "Start a session to generate a one-time QR code.";
         }
     }
 }

@@ -83,7 +83,7 @@ public class QrScannerViewModel : BaseViewModel
 #else
         HasCameraPermission = false;
         IsCameraActive = false;
-        StatusMessage = "Live camera QR scanning via ZXing.Net.Maui is supported on Android and iOS. Windows webcam scanning will be added in the desktop phase.";
+        StatusMessage = "Camera scanning is available on mobile devices. Please use your phone to scan a QR code.";
 #endif
     }
 
@@ -107,6 +107,7 @@ public class QrScannerViewModel : BaseViewModel
         try
         {
             IsCameraActive = false;
+            StatusMessage = $"QR detected — connecting to {result.Payload.ServerUrl}...";
 
             await _connectionService.JoinAsSenderAsync(
                 result.Payload.ServerUrl,
@@ -123,6 +124,7 @@ public class QrScannerViewModel : BaseViewModel
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            StatusMessage = "Scan failed. Try again.";
             IsCameraActive = HasCameraPermission;
             return false;
         }

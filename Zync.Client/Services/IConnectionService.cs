@@ -8,17 +8,22 @@ public interface IConnectionService
 {
     bool IsConnected { get; }
     string DefaultServerUrl { get; set; }
+    string ActiveServerUrl { get; }
 
     event EventHandler<string>? PeerPaired;
     event EventHandler<BatchMetadataDto>? BatchApprovalRequested;
-    event EventHandler<string>? BatchApproved;
+    event EventHandler<TransferApprovedDto>? BatchApproved;
+    event EventHandler<UploadedItemDto>? ItemAvailable;
+    event EventHandler? BatchCompleted;
     event EventHandler<string>? SessionCancelled;
     event EventHandler<string>? PeerDisconnected;
 
     Task<RemoteSessionCreated> CreateReceiverSessionAsync();
     Task JoinAsSenderAsync(string serverUrl, string sessionId, string sessionToken);
     Task SubmitBatchAsync(BatchMetadataDto batch);
-    Task ApproveBatchAsync();
+    Task<TransferApprovedDto> ApproveBatchAsync();
+    Task NotifyItemUploadedAsync(UploadedItemDto item);
+    Task ConfirmBatchCompletedAsync();
     Task RejectBatchAsync(string? reason = null);
     Task CancelSessionAsync(string? reason = null);
     Task DisconnectAsync();

@@ -10,6 +10,7 @@ public class ServerSession
 {
     public string SessionId { get; init; } = string.Empty;
     public string SessionToken { get; set; } = string.Empty;
+    public string TransferSecret { get; set; } = string.Empty;
     public string ReceiverConnectionId { get; init; } = string.Empty;
     public string? SenderConnectionId { get; set; }
     public SessionState State { get; set; } = SessionState.WaitingForScan;
@@ -25,8 +26,7 @@ public class ServerSessionManager
 
     public ServerSession CreateSession(string receiverConnectionId)
     {
-        // Clean up any stale session held by this connection
-        RemoveConnection(receiverConnectionId);
+        CloseSessionForConnection(receiverConnectionId);
 
         var sessionId = Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
         var token = GenerateSecureToken();
@@ -64,7 +64,6 @@ public class ServerSessionManager
             if (!ConstantTimeEquals(session.SessionToken, sessionToken.Trim()))
                 return (false, null, "Invalid session credentials.");
 
-            // Invalidate QR token immediately once paired
             session.IsQrConsumed = true;
             session.SessionToken = string.Empty;
             session.SenderConnectionId = senderConnectionId;
@@ -116,9 +115,79 @@ public class ServerSessionManager
             if (session.State != SessionState.AwaitingApproval)
                 return (false, null, $"Cannot approve batch in state '{session.State}'.");
 
+            session.TransferSecret = GenerateSecureToken();
             session.State = SessionState.Approved;
             return (true, session, null);
         }
+    }
+
+    public (bool Success, ServerSession? Session, string? Error) MarkItemUploaded(string senderConnectionId)
+    {
+        if (!_connectionToSession.TryGetValue(senderConnectionId, out var sessionId) ||
+            !_sessions.TryGetValue(sessionId, out var session))
+        {
+            return (false, null, "Active session not found.");
+        }
+
+        lock (session.SyncLock)
+        {
+            if (session.SenderConnectionId != senderConnectionId)
+                return (false, null, "Only the paired sender can upload items.");
+
+            if (session.State is not SessionState.Approved and not SessionState.Transferring)
+                return (false, null, $"Cannot upload items in state '{session.State}'.");
+
+            session.State = SessionState.Transferring;
+            return (true, session, null);
+        }
+    }
+
+    public (bool Success, string? SenderConnectionId, string? Error) ConfirmBatchCompleted(string receiverConnectionId)
+    {
+        if (!_connectionToSession.TryGetValue(receiverConnectionId, out var sessionId) ||
+            !_sessions.TryGetValue(sessionId, out var session))
+        {
+            return (false, null, "Active session not found.");
+        }
+
+        string? senderId;
+        lock (session.SyncLock)
+        {
+            if (session.ReceiverConnectionId != receiverConnectionId)
+                return (false, null, "Only the receiver can confirm batch completion.");
+
+            senderId = session.SenderConnectionId;
+            session.State = SessionState.Completed;
+            session.TransferSecret = string.Empty;
+        }
+
+        CloseSessionForConnection(receiverConnectionId);
+        return (true, senderId, null);
+    }
+
+    public bool ValidateTransferSecret(string sessionId, string? secret)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(secret))
+            return false;
+
+        if (!_sessions.TryGetValue(sessionId.Trim(), out var session))
+            return false;
+
+        lock (session.SyncLock)
+        {
+            if (session.State is not SessionState.Approved and not SessionState.Transferring and not SessionState.Verifying)
+                return false;
+
+            return !string.IsNullOrEmpty(session.TransferSecret) &&
+                   ConstantTimeEquals(session.TransferSecret, secret.Trim());
+        }
+    }
+
+    public string GetRelayItemPath(string sessionId, Guid itemId)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "zync-relay", Path.GetFileName(sessionId));
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, $"{itemId:N}.part");
     }
 
     public (ServerSession? Session, string? PeerConnectionId) CloseSessionForConnection(string connectionId)
@@ -133,6 +202,7 @@ public class ServerSessionManager
         {
             session.IsQrConsumed = true;
             session.SessionToken = string.Empty;
+            session.TransferSecret = string.Empty;
             session.State = SessionState.Disconnected;
 
             string? peerId = connectionId == session.ReceiverConnectionId
@@ -142,13 +212,23 @@ public class ServerSessionManager
             if (!string.IsNullOrEmpty(peerId))
                 _connectionToSession.TryRemove(peerId, out _);
 
+            CleanupRelayDirectory(session.SessionId);
             return (session, peerId);
         }
     }
 
-    private void RemoveConnection(string connectionId)
+    private static void CleanupRelayDirectory(string sessionId)
     {
-        CloseSessionForConnection(connectionId);
+        try
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "zync-relay", Path.GetFileName(sessionId));
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+        catch
+        {
+            // Best-effort temp cleanup
+        }
     }
 
     private static bool ConstantTimeEquals(string a, string b)

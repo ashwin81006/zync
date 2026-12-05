@@ -218,8 +218,27 @@
             </CollectionView.ItemTemplate>
         </CollectionView>
 
-        <!-- Batch Summary & Validation Footer -->
+        <!-- Batch Summary, Progress & Validation Footer -->
         <VerticalStackLayout Grid.Row="3" Spacing="10">
+            <Border
+                IsVisible="{Binding IsTransferring}"
+                BackgroundColor="White"
+                Stroke="#BFDBFE"
+                StrokeThickness="1"
+                Padding="14,12"
+                StrokeShape="RoundRectangle 12">
+                <VerticalStackLayout Spacing="8">
+                    <Label
+                        Text="{Binding TransferProgressText}"
+                        FontSize="12"
+                        FontAttributes="Bold"
+                        TextColor="#1D4ED8" />
+                    <ProgressBar
+                        Progress="{Binding TransferProgress}"
+                        ProgressColor="#2563EB" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border
                 IsVisible="{Binding HasValidationMessage}"
                 BackgroundColor="#FEF2F2"

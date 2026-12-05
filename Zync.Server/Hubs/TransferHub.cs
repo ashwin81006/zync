@@ -39,13 +39,36 @@ public class TransferHub : Hub
         await Clients.Client(session.ReceiverConnectionId).SendAsync("BatchApprovalRequested", batch);
     }
 
-    public async Task ApproveBatch()
+    public async Task<TransferApprovedDto> ApproveBatch()
     {
         var (success, session, error) = _sessionManager.ApproveBatch(Context.ConnectionId);
         if (!success || session is null || string.IsNullOrEmpty(session.SenderConnectionId))
             throw new HubException(error ?? "Unable to approve batch.");
 
-        await Clients.Client(session.SenderConnectionId).SendAsync("BatchApproved", session.SessionId);
+        var approved = new TransferApprovedDto(session.SessionId, session.TransferSecret);
+        await Clients.Client(session.SenderConnectionId).SendAsync("BatchApproved", approved);
+        return approved;
+    }
+
+    public async Task NotifyItemUploaded(UploadedItemDto item)
+    {
+        var (success, session, error) = _sessionManager.MarkItemUploaded(Context.ConnectionId);
+        if (!success || session is null)
+            throw new HubException(error ?? "Unable to notify item upload.");
+
+        await Clients.Client(session.ReceiverConnectionId).SendAsync("ItemAvailable", item);
+    }
+
+    public async Task ConfirmBatchCompleted()
+    {
+        var (success, senderId, error) = _sessionManager.ConfirmBatchCompleted(Context.ConnectionId);
+        if (!success)
+            throw new HubException(error ?? "Unable to complete batch.");
+
+        if (!string.IsNullOrEmpty(senderId))
+        {
+            await Clients.Client(senderId).SendAsync("BatchCompleted");
+        }
     }
 
     public async Task RejectBatch(string? reason = null)
@@ -62,7 +85,7 @@ public class TransferHub : Hub
         var (_, peerId) = _sessionManager.CloseSessionForConnection(Context.ConnectionId);
         if (!string.IsNullOrEmpty(peerId))
         {
-            await Clients.Client(peerId).SendAsync("SessionCancelled", reason ?? "Session cancelled by peer.");
+            await Clients.Client(peerId).SendAsync("SessionCancelled", reason ?? "Session cancelled.");
         }
     }
 

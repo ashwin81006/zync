@@ -12,7 +12,9 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     private readonly IFileSelectionService _fileSelectionService;
     private readonly ISessionService _sessionService;
     private readonly IConnectionService _connectionService;
+    private readonly ITransferService _transferService;
 
+    private CancellationTokenSource? _transferCts;
     private TransferBatchType _batchType = TransferBatchType.File;
     private bool _isBusy;
     private string _textOrLinkInput = string.Empty;
@@ -20,6 +22,9 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     private string? _statusMessage;
     private TransferBatch? _preparedBatch;
     private bool _hasActiveSenderSession;
+    private bool _isTransferring;
+    private double _transferProgress;
+    private string _transferProgressText = string.Empty;
 
     public ObservableCollection<TransferItem> SelectedItems { get; } = new();
 
@@ -63,6 +68,24 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         }
     }
 
+    public bool IsTransferring
+    {
+        get => _isTransferring;
+        private set => SetProperty(ref _isTransferring, value);
+    }
+
+    public double TransferProgress
+    {
+        get => _transferProgress;
+        private set => SetProperty(ref _transferProgress, value);
+    }
+
+    public string TransferProgressText
+    {
+        get => _transferProgressText;
+        private set => SetProperty(ref _transferProgressText, value);
+    }
+
     public string PageTitle => BatchType switch
     {
         TransferBatchType.Image => "Send images",
@@ -72,9 +95,9 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
 
     public string ModeSubtitle => BatchType switch
     {
-        TransferBatchType.Image => "Image batch · Lossless transfer",
-        TransferBatchType.LinkOrText => "Link / Text batch · Instant structured payload",
-        _ => "File batch · Chunked binary stream"
+        TransferBatchType.Image => "Photos & screenshots",
+        TransferBatchType.LinkOrText => "URLs, notes & snippets",
+        _ => "Documents, videos & files"
     };
 
     public string PickerButtonText => BatchType switch
@@ -156,13 +179,16 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     public SendViewModel(
         IFileSelectionService fileSelectionService,
         ISessionService sessionService,
-        IConnectionService connectionService)
+        IConnectionService connectionService,
+        ITransferService transferService)
     {
         _fileSelectionService = fileSelectionService;
         _sessionService = sessionService;
         _connectionService = connectionService;
+        _transferService = transferService;
 
         _connectionService.BatchApproved += OnBatchApproved;
+        _connectionService.BatchCompleted += OnBatchCompleted;
         _connectionService.SessionCancelled += OnRemoteCancelled;
         _connectionService.PeerDisconnected += OnRemoteCancelled;
 
@@ -208,7 +234,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
                 _sessionService.SubmitBatch(PreparedBatch);
                 await _connectionService.SubmitBatchAsync(BatchMetadataDto.FromBatch(PreparedBatch));
                 HasActiveSenderSession = true;
-                StatusMessage = $"Paired with session {session.SessionId}. Batch submitted — waiting for receiver approval.";
+                StatusMessage = "Paired — waiting for receiver approval.";
             }
             catch (Exception ex)
             {
@@ -221,16 +247,79 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         }
     }
 
-    private void OnBatchApproved(object? sender, string sessionId)
+    private void OnBatchApproved(object? sender, TransferApprovedDto approved)
     {
-        MainThread.BeginInvokeOnMainThread(() =>
+        MainThread.BeginInvokeOnMainThread(async () =>
         {
-            if (_sessionService.CurrentSession.Role == SessionRole.Sender &&
-                _sessionService.CurrentSession.State == SessionState.AwaitingApproval)
+            if (_sessionService.CurrentSession.Role != SessionRole.Sender ||
+                _sessionService.CurrentSession.State != SessionState.AwaitingApproval ||
+                PreparedBatch is null)
+                return;
+
+            _sessionService.TransitionTo(SessionState.Approved);
+            _sessionService.TransitionTo(SessionState.Transferring);
+
+            IsTransferring = true;
+            TransferProgress = 0;
+            TransferProgressText = "Starting transfer...";
+            StatusMessage = "Receiver approved — sending items...";
+
+            _transferCts = new CancellationTokenSource();
+
+            var progress = new Progress<TransferProgressDto>(p =>
             {
-                _sessionService.TransitionTo(SessionState.Approved);
-                StatusMessage = "Receiver approved the batch! Ready for Phase 6 transfer.";
+                TransferProgress = p.ProgressFraction;
+                TransferProgressText = $"Sending {p.CurrentItemIndex} of {p.TotalItems}: {p.CurrentItemName} ({p.ProgressPercent}%)";
+            });
+
+            try
+            {
+                await _transferService.SendBatchAsync(
+                    _connectionService.ActiveServerUrl,
+                    approved.SessionId,
+                    approved.TransferSecret,
+                    PreparedBatch,
+                    progress,
+                    _transferCts.Token);
+
+                _sessionService.TransitionTo(SessionState.Verifying);
+                TransferProgress = 1;
+                TransferProgressText = "Waiting for receiver verification...";
+                StatusMessage = "All items sent — waiting for receiver to verify...";
             }
+            catch (OperationCanceledException)
+            {
+                // Handled by CancelSessionAsync
+            }
+            catch (Exception ex)
+            {
+                IsTransferring = false;
+                ValidationMessage = $"Transfer failed: {ex.Message}";
+                await _connectionService.CancelSessionAsync(ex.Message);
+                _sessionService.CancelSession(ex.Message);
+                _sessionService.ResetToIdle();
+                HasActiveSenderSession = false;
+            }
+        });
+    }
+
+    private void OnBatchCompleted(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            if (_sessionService.CurrentSession.Role != SessionRole.Sender)
+                return;
+
+            _sessionService.CompleteAndCloseSession();
+            _sessionService.ResetToIdle();
+            await _connectionService.DisconnectAsync();
+
+            IsTransferring = false;
+            HasActiveSenderSession = false;
+            PreparedBatch = null;
+            SelectedItems.Clear();
+            NotifyBatchChanged();
+            StatusMessage = "Transfer complete! Verified by receiver and session closed.";
         });
     }
 
@@ -238,13 +327,16 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     {
         MainThread.BeginInvokeOnMainThread(async () =>
         {
+            _transferCts?.Cancel();
             await _connectionService.DisconnectAsync();
+
             if (_sessionService.CurrentSession.IsActive && _sessionService.CurrentSession.Role == SessionRole.Sender)
             {
                 _sessionService.CancelSession(reason);
                 _sessionService.ResetToIdle();
             }
 
+            IsTransferring = false;
             HasActiveSenderSession = false;
             PreparedBatch = null;
             ValidationMessage = reason;
@@ -352,14 +444,14 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
 
         if (_sessionService.CurrentSession.State != SessionState.Idle)
         {
-            ValidationMessage = $"A session is already active ({_sessionService.CurrentSession.State}). Cancel it before starting a new scan.";
+            ValidationMessage = "A transfer is already in progress. Cancel it before starting a new one.";
             return;
         }
 
         if (IsEmpty)
         {
             PreparedBatch = null;
-            ValidationMessage = $"Please add at least one item to prepare a {BatchType} batch.";
+            ValidationMessage = "Please add at least one item to send.";
             return;
         }
 
@@ -376,12 +468,14 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
 
     private async Task CancelSessionAsync()
     {
+        _transferCts?.Cancel();
         await _connectionService.CancelSessionAsync("Cancelled by sender.");
         _sessionService.CancelSession("Cancelled by sender.");
         _sessionService.ResetToIdle();
+        IsTransferring = false;
         HasActiveSenderSession = false;
         PreparedBatch = null;
-        StatusMessage = "Session cancelled and returned to Idle.";
+        StatusMessage = "Transfer cancelled.";
     }
 
     private void NotifyBatchChanged()

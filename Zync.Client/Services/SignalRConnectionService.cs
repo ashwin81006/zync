@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -11,6 +12,7 @@ public class SignalRConnectionService : IConnectionService
     private string _defaultServerUrl = DetectLocalServerUrl();
 
     public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
+    public string ActiveServerUrl { get; private set; } = string.Empty;
 
     public string DefaultServerUrl
     {
@@ -22,7 +24,9 @@ public class SignalRConnectionService : IConnectionService
 
     public event EventHandler<string>? PeerPaired;
     public event EventHandler<BatchMetadataDto>? BatchApprovalRequested;
-    public event EventHandler<string>? BatchApproved;
+    public event EventHandler<TransferApprovedDto>? BatchApproved;
+    public event EventHandler<UploadedItemDto>? ItemAvailable;
+    public event EventHandler? BatchCompleted;
     public event EventHandler<string>? SessionCancelled;
     public event EventHandler<string>? PeerDisconnected;
 
@@ -48,10 +52,22 @@ public class SignalRConnectionService : IConnectionService
         await _hubConnection!.InvokeAsync("SubmitBatch", batch);
     }
 
-    public async Task ApproveBatchAsync()
+    public async Task<TransferApprovedDto> ApproveBatchAsync()
     {
         EnsureConnected();
-        await _hubConnection!.InvokeAsync("ApproveBatch");
+        return await _hubConnection!.InvokeAsync<TransferApprovedDto>("ApproveBatch");
+    }
+
+    public async Task NotifyItemUploadedAsync(UploadedItemDto item)
+    {
+        EnsureConnected();
+        await _hubConnection!.InvokeAsync("NotifyItemUploaded", item);
+    }
+
+    public async Task ConfirmBatchCompletedAsync()
+    {
+        EnsureConnected();
+        await _hubConnection!.InvokeAsync("ConfirmBatchCompleted");
     }
 
     public async Task RejectBatchAsync(string? reason = null)
@@ -75,52 +91,96 @@ public class SignalRConnectionService : IConnectionService
             await _hubConnection.DisposeAsync();
             _hubConnection = null;
         }
+        ActiveServerUrl = string.Empty;
     }
 
     private async Task ConnectAsync(string serverUrl)
     {
         await DisconnectAsync();
 
-        var hubUrl = $"{serverUrl.TrimEnd('/')}/hubs/transfer";
+        var normalized = serverUrl.TrimEnd('/');
+        var hubUrl = $"{normalized}/hubs/transfer";
         _hubConnection = new HubConnectionBuilder()
             .WithUrl(hubUrl)
             .Build();
 
         _hubConnection.On<string>("PeerPaired", sessionId => PeerPaired?.Invoke(this, sessionId));
         _hubConnection.On<BatchMetadataDto>("BatchApprovalRequested", batch => BatchApprovalRequested?.Invoke(this, batch));
-        _hubConnection.On<string>("BatchApproved", sessionId => BatchApproved?.Invoke(this, sessionId));
+        _hubConnection.On<TransferApprovedDto>("BatchApproved", approved => BatchApproved?.Invoke(this, approved));
+        _hubConnection.On<UploadedItemDto>("ItemAvailable", item => ItemAvailable?.Invoke(this, item));
+        _hubConnection.On("BatchCompleted", () => BatchCompleted?.Invoke(this, EventArgs.Empty));
         _hubConnection.On<string>("SessionCancelled", reason => SessionCancelled?.Invoke(this, reason));
         _hubConnection.On<string>("PeerDisconnected", reason => PeerDisconnected?.Invoke(this, reason));
 
-        await _hubConnection.StartAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            await _hubConnection.StartAsync(cts.Token);
+            ActiveServerUrl = normalized;
+        }
+        catch (OperationCanceledException)
+        {
+            await DisconnectAsync();
+            throw new TimeoutException($"Could not reach the receiving device at {normalized}. Ensure both devices are on the same Wi-Fi.");
+        }
+        catch
+        {
+            await DisconnectAsync();
+            throw;
+        }
     }
 
     private void EnsureConnected()
     {
         if (!IsConnected)
-            throw new InvalidOperationException("Not connected to Zync.Server.");
+            throw new InvalidOperationException("Not connected to Zync.");
     }
 
     private static string DetectLocalServerUrl()
     {
         try
         {
+            var candidates = new List<(int Priority, string Ip)>();
+
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (ni.OperationalStatus != OperationalStatus.Up ||
-                    ni.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel)
                     continue;
 
                 var props = ni.GetIPProperties();
+                bool hasGateway = false;
+                if (OperatingSystem.IsWindows() || OperatingSystem.IsMacCatalyst())
+                {
+                    hasGateway = props.GatewayAddresses.Any(g =>
+                        g.Address.AddressFamily == AddressFamily.InterNetwork &&
+                        !IPAddress.IsLoopback(g.Address) &&
+                        !g.Address.Equals(IPAddress.Any));
+                }
+
                 foreach (var addr in props.UnicastAddresses)
                 {
-                    if (addr.Address.AddressFamily == AddressFamily.InterNetwork &&
-                        !System.Net.IPAddress.IsLoopback(addr.Address))
-                    {
-                        return $"http://{addr.Address}:5050";
-                    }
+                    if (addr.Address.AddressFamily != AddressFamily.InterNetwork ||
+                        IPAddress.IsLoopback(addr.Address))
+                        continue;
+
+                    byte[] bytes = addr.Address.GetAddressBytes();
+                    if (bytes[0] == 169 && bytes[1] == 254)
+                        continue;
+
+                    int priority = 0;
+                    if (hasGateway) priority += 10;
+                    if (ni.NetworkInterfaceType is NetworkInterfaceType.Wireless80211 or NetworkInterfaceType.Ethernet)
+                        priority += 5;
+
+                    candidates.Add((priority, addr.Address.ToString()));
                 }
             }
+
+            var best = candidates.OrderByDescending(c => c.Priority).FirstOrDefault();
+            if (!string.IsNullOrEmpty(best.Ip))
+                return $"http://{best.Ip}:5050";
         }
         catch
         {

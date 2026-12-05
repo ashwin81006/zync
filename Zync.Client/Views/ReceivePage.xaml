@@ -31,8 +31,8 @@
                     <!-- Placeholder when Idle -->
                     <Border
                         IsVisible="{Binding CanStartSession}"
-                        WidthRequest="220"
-                        HeightRequest="220"
+                        WidthRequest="210"
+                        HeightRequest="210"
                         BackgroundColor="#F8FAFC"
                         Stroke="#CBD5E1"
                         StrokeThickness="1.5"
@@ -86,44 +86,32 @@
                             HorizontalOptions="Center" />
 
                         <Label
-                            Text="{Binding SessionIdLabel}"
-                            FontSize="12"
-                            FontAttributes="Bold"
-                            TextColor="#2563EB"
-                            HorizontalOptions="Center" />
-
-                        <Label
                             Text="{Binding InstructionLabel}"
                             FontSize="13"
                             TextColor="#64748B"
                             HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
 
-                    <!-- Server URL Configuration (for local network testing) -->
-                    <VerticalStackLayout
-                        IsVisible="{Binding CanStartSession}"
-                        Spacing="4"
+                    <!-- Live Receiving Progress -->
+                    <Border
+                        IsVisible="{Binding IsReceiving}"
+                        BackgroundColor="#F8FAFC"
+                        Stroke="#BFDBFE"
+                        StrokeThickness="1"
+                        Padding="14,12"
+                        StrokeShape="RoundRectangle 12"
                         HorizontalOptions="Fill">
-                        <Label
-                            Text="Zync Server URL"
-                            FontSize="12"
-                            FontAttributes="Bold"
-                            TextColor="#475569" />
-                        <Border
-                            BackgroundColor="#F8FAFC"
-                            Stroke="#E2E8F0"
-                            StrokeThickness="1"
-                            Padding="10,4"
-                            StrokeShape="RoundRectangle 10">
-                            <Entry
-                                Text="{Binding ServerUrlInput}"
-                                Placeholder="http://192.168.1.10:5050"
-                                TextColor="#0F172A"
-                                PlaceholderColor="#94A3B8"
-                                BackgroundColor="Transparent"
-                                Keyboard="Url" />
-                        </Border>
-                    </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="8">
+                            <Label
+                                Text="{Binding ReceiveProgressText}"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#1D4ED8" />
+                            <ProgressBar
+                                Progress="{Binding ReceiveProgress}"
+                                ProgressColor="#2563EB" />
+                        </VerticalStackLayout>
+                    </Border>
 
                     <!-- Incoming Batch Approval Prompt -->
                     <Border
@@ -136,7 +124,7 @@
                         HorizontalOptions="Fill">
                         <VerticalStackLayout Spacing="12">
                             <Label
-                                Text="Incoming batch approval"
+                                Text="Incoming transfer"
                                 FontSize="15"
                                 FontAttributes="Bold"
                                 TextColor="#0F172A" />
@@ -186,7 +174,7 @@
 
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="End">
                                 <Button
-                                    Text="Reject"
+                                    Text="Decline"
                                     Command="{Binding RejectBatchCommand}"
                                     BackgroundColor="#FEF2F2"
                                     TextColor="#B91C1C"
@@ -197,7 +185,7 @@
                                     Padding="16,10" />
 
                                 <Button
-                                    Text="Approve batch"
+                                    Text="Accept"
                                     Command="{Binding ApproveBatchCommand}"
                                     BackgroundColor="#16A34A"
                                     TextColor="White"
@@ -205,6 +193,90 @@
                                     CornerRadius="10"
                                     Padding="18,10" />
                             </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Verified Received Items -->
+                    <Border
+                        IsVisible="{Binding HasReceivedItems}"
+                        BackgroundColor="#F8FAFC"
+                        Stroke="#BBF7D0"
+                        StrokeThickness="1"
+                        Padding="16"
+                        StrokeShape="RoundRectangle 16"
+                        HorizontalOptions="Fill">
+                        <VerticalStackLayout Spacing="10">
+                            <Label
+                                Text="Received items"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                TextColor="#15803D" />
+
+                            <CollectionView
+                                ItemsSource="{Binding ReceivedItems}"
+                                MaximumHeightRequest="220"
+                                SelectionMode="None">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ReceivedItemResult">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Padding="0,6">
+                                            <Border
+                                                BackgroundColor="#EFF6FF"
+                                                StrokeThickness="0"
+                                                Padding="8,4"
+                                                StrokeShape="RoundRectangle 6"
+                                                VerticalOptions="Center">
+                                                <Label
+                                                    Text="{Binding BadgeLabel}"
+                                                    FontSize="10"
+                                                    FontAttributes="Bold"
+                                                    TextColor="#2563EB" />
+                                            </Border>
+
+                                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                                <Label
+                                                    Text="{Binding DisplayTitle}"
+                                                    FontSize="13"
+                                                    FontAttributes="Bold"
+                                                    TextColor="#0F172A"
+                                                    LineBreakMode="TailTruncation" />
+                                                <Label
+                                                    Text="{Binding DisplaySubtitle}"
+                                                    FontSize="11"
+                                                    TextColor="#64748B"
+                                                    LineBreakMode="MiddleTruncation" />
+                                            </VerticalStackLayout>
+
+                                            <Button
+                                                Grid.Column="2"
+                                                Text="Copy"
+                                                IsVisible="{Binding HasTextContent}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ReceiveViewModel}}, Path=CopyReceivedTextCommand}"
+                                                CommandParameter="{Binding .}"
+                                                BackgroundColor="White"
+                                                TextColor="#0F172A"
+                                                BorderColor="#E2E8F0"
+                                                BorderWidth="1"
+                                                FontSize="11"
+                                                Padding="10,6"
+                                                CornerRadius="8"
+                                                VerticalOptions="Center" />
+
+                                            <Button
+                                                Grid.Column="3"
+                                                Text="Open"
+                                                IsVisible="{Binding CanOpen}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ReceiveViewModel}}, Path=OpenReceivedItemCommand}"
+                                                CommandParameter="{Binding .}"
+                                                BackgroundColor="#2563EB"
+                                                TextColor="White"
+                                                FontSize="11"
+                                                Padding="10,6"
+                                                CornerRadius="8"
+                                                VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
                         </VerticalStackLayout>
                     </Border>
 
@@ -223,7 +295,7 @@
                     </Border>
 
                     <Button
-                        Text="Start receiving session"
+                        Text="Start receiving"
                         IsVisible="{Binding CanStartSession}"
                         Command="{Binding StartSessionCommand}"
                         BackgroundColor="#2563EB"
@@ -234,7 +306,7 @@
                         HorizontalOptions="Center" />
 
                     <Button
-                        Text="Cancel session"
+                        Text="Cancel"
                         IsVisible="{Binding HasActiveSession}"
                         Command="{Binding CancelSessionCommand}"
                         BackgroundColor="#FEF2F2"
