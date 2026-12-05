@@ -8,7 +8,7 @@
     x:DataType="vm:ReceiveViewModel"
     Title="Receive Content"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncPageBgDark}}">
 
     <ScrollView>
         <VerticalStackLayout
@@ -24,9 +24,9 @@
                     FontSize="18"
                     FontAttributes="Bold"
                     Command="{Binding GoBackCommand}"
-                    BackgroundColor="White"
-                    TextColor="#0F172A"
-                    BorderColor="#E2E8F0"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource ZyncCardBgLight}, Dark={StaticResource ZyncCardBgDark}}"
+                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
+                    BorderColor="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                     BorderWidth="1"
                     WidthRequest="42"
                     HeightRequest="42"
@@ -41,18 +41,18 @@
                     Text="Receive content"
                     FontSize="20"
                     FontAttributes="Bold"
-                    TextColor="#0F172A"
+                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
                     VerticalOptions="Center" />
             </Grid>
 
             <Border
-                BackgroundColor="White"
-                Stroke="#E2E8F0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource ZyncCardBgLight}, Dark={StaticResource ZyncCardBgDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                 StrokeThickness="1"
                 Padding="28"
                 StrokeShape="RoundRectangle 20">
                 <Border.Shadow>
-                    <Shadow Brush="#0F172A" Offset="0,4" Radius="14" Opacity="0.05" />
+                    <Shadow Brush="#0F172A" Offset="0,4" Radius="14" Opacity="0.06" />
                 </Border.Shadow>
 
                 <VerticalStackLayout Spacing="18" HorizontalOptions="Center">
@@ -61,8 +61,8 @@
                         IsVisible="{Binding CanStartSession}"
                         WidthRequest="210"
                         HeightRequest="210"
-                        BackgroundColor="#F8FAFC"
-                        Stroke="#CBD5E1"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncSurfaceDark}}"
+                        Stroke="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                         StrokeThickness="1.5"
                         StrokeDashArray="6,4"
                         StrokeShape="RoundRectangle 18"
@@ -73,7 +73,7 @@
                             VerticalOptions="Center">
                             <Path
                                 Data="M3,11H11V3H3V11ZM5,5H9V9H5V5ZM3,21H11V13H3V21ZM5,15H9V19H5V15ZM13,3V11H21V3H13ZM19,9H15V5H19V9ZM13,13H15V15H13V13ZM15,15H17V17H15V15ZM17,13H19V15H17V13ZM19,15H21V17H19V15ZM17,17H19V19H17V17ZM19,19H21V21H19V19ZM15,19H17V21H15V19ZM13,17H15V19H13V17Z"
-                                Fill="#2563EB"
+                                Fill="#3B82F6"
                                 WidthRequest="56"
                                 HeightRequest="56"
                                 Aspect="Uniform"
@@ -82,18 +82,18 @@
                                 Text="One-time QR code"
                                 FontSize="12"
                                 FontAttributes="Bold"
-                                TextColor="#64748B"
+                                TextColor="{AppThemeBinding Light={StaticResource ZyncTextSecondaryLight}, Dark={StaticResource ZyncTextSecondaryDark}}"
                                 HorizontalOptions="Center" />
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Live Generated QR Code Image (valid until scanned) -->
+                    <!-- Live Generated QR Code Image (always white quiet-zone for reliable scanning) -->
                     <Border
                         IsVisible="{Binding HasQrImage}"
                         WidthRequest="236"
                         HeightRequest="236"
                         BackgroundColor="White"
-                        Stroke="#E2E8F0"
+                        Stroke="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                         StrokeThickness="1"
                         Padding="12"
                         StrokeShape="RoundRectangle 18"
@@ -110,31 +110,42 @@
                             Text="{Binding SessionStateLabel}"
                             FontSize="20"
                             FontAttributes="Bold"
-                            TextColor="#0F172A"
+                            TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
                             HorizontalOptions="Center" />
 
                         <Label
                             Text="{Binding InstructionLabel}"
                             FontSize="13"
-                            TextColor="#64748B"
+                            TextColor="{AppThemeBinding Light={StaticResource ZyncTextSecondaryLight}, Dark={StaticResource ZyncTextSecondaryDark}}"
                             HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
 
                     <!-- Live Receiving Progress -->
                     <Border
                         IsVisible="{Binding IsReceiving}"
-                        BackgroundColor="#F8FAFC"
-                        Stroke="#BFDBFE"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncSurfaceDark}}"
+                        Stroke="#3B82F6"
                         StrokeThickness="1"
                         Padding="14,12"
                         StrokeShape="RoundRectangle 12"
                         HorizontalOptions="Fill">
                         <VerticalStackLayout Spacing="8">
-                            <Label
-                                Text="{Binding ReceiveProgressText}"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#1D4ED8" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Label
+                                    Text="{Binding ReceiveProgressText}"
+                                    FontSize="12"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
+                                    LineBreakMode="TailTruncation"
+                                    VerticalOptions="Center" />
+                                <Label
+                                    Grid.Column="1"
+                                    Text="{Binding ReceiveSpeedText}"
+                                    FontSize="12"
+                                    FontAttributes="Bold"
+                                    TextColor="#3B82F6"
+                                    VerticalOptions="Center" />
+                            </Grid>
                             <ProgressBar
                                 Progress="{Binding ReceiveProgress}"
                                 ProgressColor="#2563EB" />
@@ -144,8 +155,8 @@
                     <!-- Incoming Batch Approval Prompt -->
                     <Border
                         IsVisible="{Binding HasPendingBatch}"
-                        BackgroundColor="#F8FAFC"
-                        Stroke="#BFDBFE"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncSurfaceDark}}"
+                        Stroke="#3B82F6"
                         StrokeThickness="1"
                         Padding="16"
                         StrokeShape="RoundRectangle 16"
@@ -155,13 +166,13 @@
                                 Text="Incoming transfer"
                                 FontSize="15"
                                 FontAttributes="Bold"
-                                TextColor="#0F172A" />
+                                TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}" />
 
                             <Label
                                 Text="{Binding PendingBatchSummary}"
                                 FontSize="13"
                                 FontAttributes="Bold"
-                                TextColor="#2563EB" />
+                                TextColor="#3B82F6" />
 
                             <CollectionView
                                 ItemsSource="{Binding IncomingItems}"
@@ -171,7 +182,7 @@
                                     <DataTemplate x:DataType="models:TransferItemMetadataDto">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="0,4">
                                             <Border
-                                                BackgroundColor="#EFF6FF"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource ZyncAccentSoftLight}, Dark={StaticResource ZyncAccentSoftDark}}"
                                                 StrokeThickness="0"
                                                 Padding="8,4"
                                                 StrokeShape="RoundRectangle 6"
@@ -180,19 +191,19 @@
                                                     Text="{Binding BadgeLabel}"
                                                     FontSize="10"
                                                     FontAttributes="Bold"
-                                                    TextColor="#2563EB" />
+                                                    TextColor="#3B82F6" />
                                             </Border>
                                             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                                                 <Label
                                                     Text="{Binding DisplayTitle}"
                                                     FontSize="13"
                                                     FontAttributes="Bold"
-                                                    TextColor="#0F172A"
+                                                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
                                                     LineBreakMode="TailTruncation" />
                                                 <Label
                                                     Text="{Binding DisplaySubtitle}"
                                                     FontSize="11"
-                                                    TextColor="#64748B"
+                                                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextSecondaryLight}, Dark={StaticResource ZyncTextSecondaryDark}}"
                                                     LineBreakMode="MiddleTruncation" />
                                             </VerticalStackLayout>
                                         </Grid>
@@ -224,11 +235,11 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Verified Received Items -->
+                    <!-- Verified Received Items (with 44x44 Thumbnails) -->
                     <Border
                         IsVisible="{Binding HasReceivedItems}"
-                        BackgroundColor="#F8FAFC"
-                        Stroke="#BBF7D0"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncSurfaceDark}}"
+                        Stroke="#22C55E"
                         StrokeThickness="1"
                         Padding="16"
                         StrokeShape="RoundRectangle 16"
@@ -239,7 +250,7 @@
                                     Text="Received items"
                                     FontSize="15"
                                     FontAttributes="Bold"
-                                    TextColor="#15803D"
+                                    TextColor="#16A34A"
                                     VerticalOptions="Center" />
 
                                 <Button
@@ -258,22 +269,42 @@
 
                             <CollectionView
                                 ItemsSource="{Binding ReceivedItems}"
-                                MaximumHeightRequest="220"
+                                MaximumHeightRequest="240"
                                 SelectionMode="None">
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="models:ReceivedItemResult">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,6">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="0,6">
+                                            <!-- Badge -->
                                             <Border
-                                                BackgroundColor="#EFF6FF"
+                                                IsVisible="{Binding ShowBadge}"
+                                                WidthRequest="44"
+                                                HeightRequest="44"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource ZyncAccentSoftLight}, Dark={StaticResource ZyncAccentSoftDark}}"
                                                 StrokeThickness="0"
-                                                Padding="8,4"
-                                                StrokeShape="RoundRectangle 6"
+                                                StrokeShape="RoundRectangle 10"
                                                 VerticalOptions="Center">
                                                 <Label
                                                     Text="{Binding BadgeLabel}"
                                                     FontSize="10"
                                                     FontAttributes="Bold"
-                                                    TextColor="#2563EB" />
+                                                    TextColor="#3B82F6"
+                                                    HorizontalOptions="Center"
+                                                    VerticalOptions="Center" />
+                                            </Border>
+
+                                            <!-- 44x44 Thumbnail -->
+                                            <Border
+                                                IsVisible="{Binding HasThumbnail}"
+                                                WidthRequest="44"
+                                                HeightRequest="44"
+                                                StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 10"
+                                                VerticalOptions="Center">
+                                                <Image
+                                                    Source="{Binding SavedFilePath}"
+                                                    WidthRequest="44"
+                                                    HeightRequest="44"
+                                                    Aspect="AspectFill" />
                                             </Border>
 
                                             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
@@ -281,12 +312,12 @@
                                                     Text="{Binding DisplayTitle}"
                                                     FontSize="13"
                                                     FontAttributes="Bold"
-                                                    TextColor="#0F172A"
+                                                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
                                                     LineBreakMode="TailTruncation" />
                                                 <Label
                                                     Text="{Binding DisplaySubtitle}"
                                                     FontSize="11"
-                                                    TextColor="#64748B"
+                                                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextSecondaryLight}, Dark={StaticResource ZyncTextSecondaryDark}}"
                                                     LineBreakMode="MiddleTruncation" />
                                             </VerticalStackLayout>
 
@@ -296,9 +327,9 @@
                                                 IsVisible="{Binding HasTextContent}"
                                                 Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ReceiveViewModel}}, Path=CopyReceivedTextCommand}"
                                                 CommandParameter="{Binding .}"
-                                                BackgroundColor="White"
-                                                TextColor="#0F172A"
-                                                BorderColor="#E2E8F0"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource ZyncCardBgLight}, Dark={StaticResource ZyncCardBgDark}}"
+                                                TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
+                                                BorderColor="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                                                 BorderWidth="1"
                                                 FontSize="11"
                                                 Padding="10,6"

@@ -23,9 +23,11 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IFileSelectionService, FileSelectionService>();
 		builder.Services.AddSingleton<ISessionService, SessionService>();
 		builder.Services.AddSingleton<IQrService, QrService>();
-		builder.Services.AddSingleton<IConnectionService, SignalRConnectionService>();
 		builder.Services.AddSingleton<IStorageService, StorageService>();
-		builder.Services.AddSingleton<ITransferService, TransferService>();
+		builder.Services.AddSingleton<ISharedContentService, SharedContentService>();
+		builder.Services.AddSingleton<PeerTransportService>();
+		builder.Services.AddSingleton<IConnectionService>(sp => sp.GetRequiredService<PeerTransportService>());
+		builder.Services.AddSingleton<ITransferService>(sp => sp.GetRequiredService<PeerTransportService>());
 
 		builder.Services.AddTransient<HomeViewModel>();
 		builder.Services.AddTransient<HomePage>();

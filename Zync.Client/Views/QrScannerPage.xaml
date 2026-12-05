@@ -8,7 +8,7 @@
     x:DataType="vm:QrScannerViewModel"
     Title="Scan QR Code"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncPageBgDark}}">
 
     <ScrollView>
         <VerticalStackLayout
@@ -24,9 +24,9 @@
                     FontSize="18"
                     FontAttributes="Bold"
                     Command="{Binding CancelCommand}"
-                    BackgroundColor="White"
-                    TextColor="#0F172A"
-                    BorderColor="#E2E8F0"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource ZyncCardBgLight}, Dark={StaticResource ZyncCardBgDark}}"
+                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
+                    BorderColor="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                     BorderWidth="1"
                     WidthRequest="42"
                     HeightRequest="42"
@@ -41,7 +41,7 @@
                     Text="Scan QR code"
                     FontSize="20"
                     FontAttributes="Bold"
-                    TextColor="#0F172A"
+                    TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
                     VerticalOptions="Center" />
             </Grid>
 
@@ -75,8 +75,8 @@
             <!-- Camera Unavailable Card -->
             <Border
                 IsVisible="{Binding ShowCameraUnavailableCard}"
-                BackgroundColor="White"
-                Stroke="#E2E8F0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource ZyncCardBgLight}, Dark={StaticResource ZyncCardBgDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
                 StrokeThickness="1"
                 Padding="28"
                 StrokeShape="RoundRectangle 20">
@@ -84,7 +84,7 @@
                     <Border
                         WidthRequest="56"
                         HeightRequest="56"
-                        BackgroundColor="#EFF6FF"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource ZyncAccentSoftLight}, Dark={StaticResource ZyncAccentSoftDark}}"
                         StrokeThickness="0"
                         StrokeShape="RoundRectangle 16"
                         HorizontalOptions="Center">
@@ -102,13 +102,13 @@
                         Text="Camera scanner"
                         FontSize="18"
                         FontAttributes="Bold"
-                        TextColor="#0F172A"
+                        TextColor="{AppThemeBinding Light={StaticResource ZyncTextPrimaryLight}, Dark={StaticResource ZyncTextPrimaryDark}}"
                         HorizontalOptions="Center" />
 
                     <Label
                         Text="{Binding StatusMessage}"
                         FontSize="13"
-                        TextColor="#64748B"
+                        TextColor="{AppThemeBinding Light={StaticResource ZyncTextSecondaryLight}, Dark={StaticResource ZyncTextSecondaryDark}}"
                         HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
             </Border>

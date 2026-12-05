@@ -7,6 +7,13 @@ public partial class App : Application
 	public App()
 	{
 		InitializeComponent();
+
+		UserAppTheme = Preferences.Default.Get("zync_app_theme", "system") switch
+		{
+			"light" => AppTheme.Light,
+			"dark" => AppTheme.Dark,
+			_ => AppTheme.Unspecified
+		};
 	}
 
 	protected override Window CreateWindow(IActivationState? activationState)

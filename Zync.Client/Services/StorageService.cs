@@ -27,6 +27,17 @@ public class StorageService : IStorageService
         return Path.Combine(tempDir, $"{Guid.NewGuid():N}.tmp");
     }
 
+    public string GetResumeTempPath(string rawFileName, long totalSizeBytes)
+    {
+        var resumeDir = Path.Combine(FileSystem.CacheDirectory, "zync-resume");
+        Directory.CreateDirectory(resumeDir);
+
+        var safeName = SanitizeFileName(rawFileName);
+        var keyBytes = System.Text.Encoding.UTF8.GetBytes($"{safeName}|{totalSizeBytes}");
+        var hashKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(keyBytes))[..16];
+        return Path.Combine(resumeDir, $"{hashKey}.part");
+    }
+
     public string MoveTempToReceivedFolder(string tempFilePath, string rawFileName, TransferItemType type)
     {
         var targetDir = GetReceivedDirectory(type);

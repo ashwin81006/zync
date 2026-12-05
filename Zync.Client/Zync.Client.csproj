@@ -28,10 +28,10 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 
 		<!-- Display name -->
-		<ApplicationTitle>Zync.Client</ApplicationTitle>
+		<ApplicationTitle>Zync</ApplicationTitle>
 
 		<!-- App Identifier -->
-		<ApplicationId>com.companyname.zync.client</ApplicationId>
+		<ApplicationId>com.zync.client</ApplicationId>
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>

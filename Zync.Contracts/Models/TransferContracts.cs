@@ -11,10 +11,12 @@ public record TransferProgressDto(
     int TotalItems,
     string CurrentItemName,
     long BytesTransferred,
-    long TotalBytes)
+    long TotalBytes,
+    double BytesPerSecond = 0)
 {
     public double ProgressFraction => TotalBytes <= 0 ? 0 : Math.Clamp((double)BytesTransferred / TotalBytes, 0, 1);
     public int ProgressPercent => (int)Math.Round(ProgressFraction * 100);
+    public string FormattedSpeed => BytesPerSecond <= 0 ? string.Empty : $"{TransferItem.FormatBytes((long)BytesPerSecond)}/s";
 }
 
 public record ReceivedItemResult(
@@ -28,4 +30,6 @@ public record ReceivedItemResult(
 {
     public bool HasTextContent => !string.IsNullOrWhiteSpace(TextContent);
     public bool CanOpen => Type == TransferItemType.Link || !string.IsNullOrWhiteSpace(SavedFilePath);
+    public bool HasThumbnail => Type == TransferItemType.Image && !string.IsNullOrWhiteSpace(SavedFilePath);
+    public bool ShowBadge => !HasThumbnail;
 }

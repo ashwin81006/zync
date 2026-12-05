@@ -18,15 +18,17 @@ public class TransferItemMetadataDto
 public class BatchMetadataDto
 {
     public Guid BatchId { get; init; }
+    public string SenderDeviceName { get; init; } = string.Empty;
     public TransferBatchType BatchType { get; init; }
     public int ItemCount { get; init; }
     public long TotalSizeBytes { get; init; }
     public string FormattedTotalSize { get; init; } = string.Empty;
     public List<TransferItemMetadataDto> Items { get; init; } = new();
 
-    public static BatchMetadataDto FromBatch(TransferBatch batch) => new()
+    public static BatchMetadataDto FromBatch(TransferBatch batch, string senderDeviceName = "") => new()
     {
         BatchId = batch.BatchId,
+        SenderDeviceName = senderDeviceName,
         BatchType = batch.BatchType,
         ItemCount = batch.ItemCount,
         TotalSizeBytes = batch.TotalSizeBytes,

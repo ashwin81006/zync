@@ -9,10 +9,16 @@ namespace Zync.Client.ViewModels;
 
 public class SendViewModel : BaseViewModel, IQueryAttributable
 {
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif"
+    };
+
     private readonly IFileSelectionService _fileSelectionService;
     private readonly ISessionService _sessionService;
     private readonly IConnectionService _connectionService;
     private readonly ITransferService _transferService;
+    private readonly ISharedContentService _sharedContentService;
 
     private CancellationTokenSource? _transferCts;
     private TransferBatchType _batchType = TransferBatchType.File;
@@ -26,6 +32,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     private bool _batchCompletedByReceiver;
     private double _transferProgress;
     private string _transferProgressText = string.Empty;
+    private string _transferSpeedText = string.Empty;
 
     public ObservableCollection<TransferItem> SelectedItems { get; } = new();
 
@@ -41,6 +48,8 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
                 OnPropertyChanged(nameof(IsLinkOrTextMode));
                 OnPropertyChanged(nameof(IsBinaryMode));
                 OnPropertyChanged(nameof(CanEditBatch));
+                OnPropertyChanged(nameof(ShowClearButton));
+                OnPropertyChanged(nameof(ShowAddMoreButton));
                 OnPropertyChanged(nameof(PageTitle));
                 OnPropertyChanged(nameof(ModeSubtitle));
                 OnPropertyChanged(nameof(PickerButtonText));
@@ -55,6 +64,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     public bool IsLinkOrTextMode => BatchType == TransferBatchType.LinkOrText;
     public bool IsBinaryMode => (IsFileMode || IsImageMode) && !HasActiveSenderSession;
     public bool CanEditBatch => !HasActiveSenderSession;
+    public bool ShowAddMoreButton => HasItems && IsBinaryMode;
 
     public bool HasActiveSenderSession
     {
@@ -66,6 +76,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
                 OnPropertyChanged(nameof(IsBinaryMode));
                 OnPropertyChanged(nameof(CanEditBatch));
                 OnPropertyChanged(nameof(ShowClearButton));
+                OnPropertyChanged(nameof(ShowAddMoreButton));
             }
         }
     }
@@ -88,6 +99,12 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         private set => SetProperty(ref _transferProgressText, value);
     }
 
+    public string TransferSpeedText
+    {
+        get => _transferSpeedText;
+        private set => SetProperty(ref _transferSpeedText, value);
+    }
+
     public string PageTitle => BatchType switch
     {
         TransferBatchType.Image => "Send images",
@@ -97,7 +114,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
 
     public string ModeSubtitle => BatchType switch
     {
-        TransferBatchType.Image => "Photos & screenshots",
+        TransferBatchType.Image => "Photos, screenshots & pasted images",
         TransferBatchType.LinkOrText => "URLs, notes & snippets",
         _ => "Documents, videos & files"
     };
@@ -117,9 +134,13 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
 
     public string EmptyDescription => BatchType switch
     {
-        TransferBatchType.Image => "Choose photos or screenshots to send in this batch.",
+        TransferBatchType.Image => OperatingSystem.IsWindows()
+            ? "Select images, drag & drop them here, or press Ctrl+V to paste."
+            : "Choose photos or screenshots to send in this batch.",
         TransferBatchType.LinkOrText => "Paste a URL (https://...) or text snippet above to add it.",
-        _ => "Choose PDFs, documents, videos, or other files to send."
+        _ => OperatingSystem.IsWindows()
+            ? "Choose files or drag & drop them here to send."
+            : "Choose PDFs, documents, videos, or other files to send."
     };
 
     public int ItemCount => SelectedItems.Count;
@@ -173,6 +194,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     }
 
     public ICommand PickBinaryItemsCommand { get; }
+    public ICommand PasteFromClipboardCommand { get; }
     public ICommand AddTextOrLinkCommand { get; }
     public ICommand RemoveItemCommand { get; }
     public ICommand ClearBatchCommand { get; }
@@ -184,12 +206,14 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         IFileSelectionService fileSelectionService,
         ISessionService sessionService,
         IConnectionService connectionService,
-        ITransferService transferService)
+        ITransferService transferService,
+        ISharedContentService sharedContentService)
     {
         _fileSelectionService = fileSelectionService;
         _sessionService = sessionService;
         _connectionService = connectionService;
         _transferService = transferService;
+        _sharedContentService = sharedContentService;
 
         _connectionService.BatchApproved += OnBatchApproved;
         _connectionService.BatchCompleted += OnBatchCompleted;
@@ -197,6 +221,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         _connectionService.PeerDisconnected += OnRemoteCancelled;
 
         PickBinaryItemsCommand = new Command(async () => await PickBinaryItemsAsync(), () => !IsBusy);
+        PasteFromClipboardCommand = new Command(async () => await PasteFromClipboardAsync());
         AddTextOrLinkCommand = new Command(AddTextOrLink);
         RemoveItemCommand = new Command<TransferItem>(RemoveItem);
         ClearBatchCommand = new Command(ClearBatch);
@@ -225,6 +250,150 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         }
     }
 
+    public void ConsumePendingSharedContent()
+    {
+        if (HasActiveSenderSession)
+            return;
+
+        var pending = _sharedContentService.ConsumePending();
+        if (pending is null || pending.Items.Count == 0)
+            return;
+
+        if (pending.BatchType != BatchType)
+        {
+            BatchType = pending.BatchType;
+            SelectedItems.Clear();
+        }
+
+        AddItemsWithoutDuplicates(pending.Items);
+    }
+
+    public void AddDroppedPaths(IEnumerable<string> paths)
+    {
+        if (HasActiveSenderSession || IsLinkOrTextMode)
+            return;
+
+        ValidationMessage = null;
+        StatusMessage = null;
+
+        var added = new List<TransferItem>();
+        int skippedNonImages = 0;
+
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                continue;
+
+            var ext = Path.GetExtension(path);
+            if (IsImageMode && !ImageExtensions.Contains(ext))
+            {
+                skippedNonImages++;
+                continue;
+            }
+
+            var info = new FileInfo(path);
+            added.Add(TransferItem.FromFile(info.Name, ext, path, info.Length, IsImageMode));
+        }
+
+        if (added.Count > 0)
+            AddItemsWithoutDuplicates(added);
+
+        if (skippedNonImages > 0)
+            ValidationMessage = $"Skipped {skippedNonImages} non-image file(s) in Send images mode.";
+    }
+
+    public async Task PasteFromClipboardAsync()
+    {
+        if (HasActiveSenderSession)
+            return;
+
+        ValidationMessage = null;
+        StatusMessage = null;
+
+#if WINDOWS
+        try
+        {
+            var dataPackage = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
+
+            if (IsLinkOrTextMode && dataPackage.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text))
+            {
+                var text = await dataPackage.GetTextAsync();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    TextOrLinkInput = text;
+                    AddTextOrLink();
+                    return;
+                }
+            }
+
+            if (IsImageMode && dataPackage.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Bitmap))
+            {
+                var streamRef = await dataPackage.GetBitmapAsync();
+                using var ras = await streamRef.OpenReadAsync();
+                var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(ras);
+
+                var cacheDir = Path.Combine(FileSystem.CacheDirectory, "zync-pasted");
+                Directory.CreateDirectory(cacheDir);
+                var fileName = $"pasted_{DateTime.Now:yyyyMMdd_HHmmssfff}.png";
+                var destPath = Path.Combine(cacheDir, fileName);
+
+                using (var destStream = File.Create(destPath))
+                using (var winStream = destStream.AsRandomAccessStream())
+                {
+                    var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, winStream);
+                    var pixels = await decoder.GetPixelDataAsync();
+                    encoder.SetPixelData(
+                        decoder.BitmapPixelFormat,
+                        decoder.BitmapAlphaMode,
+                        decoder.PixelWidth,
+                        decoder.PixelHeight,
+                        decoder.DpiX,
+                        decoder.DpiY,
+                        pixels.DetachPixelData());
+                    await encoder.FlushAsync();
+                }
+
+                long size = new FileInfo(destPath).Length;
+                AddItemsWithoutDuplicates([TransferItem.FromFile(fileName, ".png", destPath, size, isImage: true)]);
+                return;
+            }
+
+            if (IsBinaryMode && dataPackage.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+            {
+                var storageItems = await dataPackage.GetStorageItemsAsync();
+                var paths = storageItems
+                    .OfType<Windows.Storage.StorageFile>()
+                    .Select(f => f.Path);
+                AddDroppedPaths(paths);
+                return;
+            }
+
+            ValidationMessage = IsImageMode
+                ? "No image found in clipboard. Copy an image or screenshot first."
+                : "No matching content found in clipboard.";
+        }
+        catch (Exception ex)
+        {
+            ValidationMessage = $"Could not paste from clipboard: {ex.Message}";
+        }
+#else
+        if (IsLinkOrTextMode)
+        {
+            var text = await Clipboard.Default.GetTextAsync();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                TextOrLinkInput = text;
+                AddTextOrLink();
+                return;
+            }
+        }
+
+        ValidationMessage = IsImageMode
+            ? "Use + Select images or your gallery's Share → Zync option on mobile."
+            : "Clipboard is empty.";
+#endif
+    }
+
     public async void TrySubmitPreparedBatch()
     {
         var session = _sessionService.CurrentSession;
@@ -237,7 +406,8 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
             try
             {
                 _sessionService.SubmitBatch(PreparedBatch);
-                await _connectionService.SubmitBatchAsync(BatchMetadataDto.FromBatch(PreparedBatch));
+                var dto = BatchMetadataDto.FromBatch(PreparedBatch, DeviceInfo.Current.Name);
+                await _connectionService.SubmitBatchAsync(dto);
                 HasActiveSenderSession = true;
                 StatusMessage = "Paired — waiting for receiver approval.";
             }
@@ -268,6 +438,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
             IsTransferring = true;
             TransferProgress = 0;
             TransferProgressText = "Starting transfer...";
+            TransferSpeedText = string.Empty;
             StatusMessage = "Receiver approved — sending items...";
 
             _transferCts = new CancellationTokenSource();
@@ -276,6 +447,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
             {
                 TransferProgress = p.ProgressFraction;
                 TransferProgressText = $"Sending {p.CurrentItemIndex} of {p.TotalItems}: {p.CurrentItemName} ({p.ProgressPercent}%)";
+                TransferSpeedText = p.FormattedSpeed;
             });
 
             try
@@ -337,6 +509,23 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     {
         MainThread.BeginInvokeOnMainThread(async () =>
         {
+            // If all items were already sent and we were waiting for verification, treat graceful close as completion
+            if (_sessionService.CurrentSession.State == SessionState.Verifying && !_batchCompletedByReceiver)
+            {
+                _batchCompletedByReceiver = true;
+                _sessionService.CompleteAndCloseSession();
+                _sessionService.ResetToIdle();
+                await _connectionService.DisconnectAsync();
+
+                IsTransferring = false;
+                HasActiveSenderSession = false;
+                PreparedBatch = null;
+                SelectedItems.Clear();
+                NotifyBatchChanged();
+                StatusMessage = "Transfer complete! Verified by receiver and session closed.";
+                return;
+            }
+
             _transferCts?.Cancel();
             await _connectionService.DisconnectAsync();
 
@@ -369,17 +558,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
                 ? await _fileSelectionService.PickImagesAsync()
                 : await _fileSelectionService.PickFilesAsync();
 
-            foreach (var item in picked)
-            {
-                bool alreadyAdded = !string.IsNullOrWhiteSpace(item.FullPath) &&
-                    SelectedItems.Any(i => string.Equals(i.FullPath, item.FullPath, StringComparison.OrdinalIgnoreCase));
-
-                if (!alreadyAdded)
-                    SelectedItems.Add(item);
-            }
-
-            PreparedBatch = null;
-            NotifyBatchChanged();
+            AddItemsWithoutDuplicates(picked);
         }
         catch (Exception ex)
         {
@@ -389,6 +568,21 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         {
             IsBusy = false;
         }
+    }
+
+    private void AddItemsWithoutDuplicates(IEnumerable<TransferItem> items)
+    {
+        foreach (var item in items)
+        {
+            bool alreadyAdded = !string.IsNullOrWhiteSpace(item.FullPath) &&
+                SelectedItems.Any(i => string.Equals(i.FullPath, item.FullPath, StringComparison.OrdinalIgnoreCase));
+
+            if (!alreadyAdded)
+                SelectedItems.Add(item);
+        }
+
+        PreparedBatch = null;
+        NotifyBatchChanged();
     }
 
     private void AddTextOrLink()
@@ -496,6 +690,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ShowClearButton));
+        OnPropertyChanged(nameof(ShowAddMoreButton));
         OnPropertyChanged(nameof(ItemCountLabel));
     }
 }

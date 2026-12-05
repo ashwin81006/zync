@@ -28,6 +28,7 @@ public class ReceiveViewModel : BaseViewModel
     private bool _isReceiving;
     private double _receiveProgress;
     private string _receiveProgressText = string.Empty;
+    private string _receiveSpeedText = string.Empty;
     private BatchMetadataDto? _pendingBatch;
 
     public ObservableCollection<TransferItemMetadataDto> IncomingItems { get; } = new();
@@ -111,6 +112,12 @@ public class ReceiveViewModel : BaseViewModel
         private set => SetProperty(ref _receiveProgressText, value);
     }
 
+    public string ReceiveSpeedText
+    {
+        get => _receiveSpeedText;
+        private set => SetProperty(ref _receiveSpeedText, value);
+    }
+
     public BatchMetadataDto? PendingBatch
     {
         get => _pendingBatch;
@@ -130,7 +137,9 @@ public class ReceiveViewModel : BaseViewModel
 
     public string PendingBatchSummary => PendingBatch is null
         ? string.Empty
-        : $"{PendingBatch.ItemCount} item(s) · {PendingBatch.FormattedTotalSize}";
+        : string.IsNullOrWhiteSpace(PendingBatch.SenderDeviceName)
+            ? $"{PendingBatch.ItemCount} item(s) · {PendingBatch.FormattedTotalSize}"
+            : $"{PendingBatch.SenderDeviceName} wants to send {PendingBatch.ItemCount} item(s) · {PendingBatch.FormattedTotalSize}";
 
     public ICommand StartSessionCommand { get; }
     public ICommand CancelSessionCommand { get; }
@@ -158,6 +167,7 @@ public class ReceiveViewModel : BaseViewModel
         _connectionService.PeerPaired += OnPeerPaired;
         _connectionService.BatchApprovalRequested += OnBatchApprovalRequested;
         _connectionService.ItemAvailable += OnItemAvailable;
+        _connectionService.ReceiveProgressChanged += OnReceiveProgressChanged;
         _connectionService.SessionCancelled += OnRemoteCancelled;
         _connectionService.PeerDisconnected += OnRemoteCancelled;
 
@@ -243,6 +253,7 @@ public class ReceiveViewModel : BaseViewModel
             IsReceiving = true;
             ReceiveProgress = 0;
             ReceiveProgressText = $"Receiving 0 of {_expectedItems.Count}...";
+            ReceiveSpeedText = string.Empty;
             InstructionLabel = "Receiving and verifying incoming items...";
         }
         catch (Exception ex)
@@ -308,6 +319,19 @@ public class ReceiveViewModel : BaseViewModel
 
             PendingBatch = batch;
             InstructionLabel = "Incoming transfer request. Review and approve or decline.";
+        });
+    }
+
+    private void OnReceiveProgressChanged(object? sender, TransferProgressDto progress)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (!IsReceiving)
+                return;
+
+            ReceiveProgress = progress.ProgressFraction;
+            ReceiveProgressText = $"Receiving {progress.CurrentItemIndex} of {progress.TotalItems}: {progress.CurrentItemName} ({progress.ProgressPercent}%)";
+            ReceiveSpeedText = progress.FormattedSpeed;
         });
     }
 
@@ -389,17 +413,18 @@ public class ReceiveViewModel : BaseViewModel
     {
         MainThread.BeginInvokeOnMainThread(async () =>
         {
+            if (!_sessionService.CurrentSession.IsActive)
+                return;
+
             _receiveCts?.Cancel();
             await _connectionService.DisconnectAsync();
-            if (_sessionService.CurrentSession.IsActive)
-            {
-                _sessionService.CancelSession(reason);
-                _sessionService.ResetToIdle();
-            }
+
+            _sessionService.CancelSession(reason);
+            _sessionService.ResetToIdle();
+            ErrorMessage = reason;
 
             IsReceiving = false;
             ResetTransferBuffers();
-            ErrorMessage = reason;
         });
     }
 

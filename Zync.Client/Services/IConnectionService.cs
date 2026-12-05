@@ -14,6 +14,7 @@ public interface IConnectionService
     event EventHandler<BatchMetadataDto>? BatchApprovalRequested;
     event EventHandler<TransferApprovedDto>? BatchApproved;
     event EventHandler<UploadedItemDto>? ItemAvailable;
+    event EventHandler<TransferProgressDto>? ReceiveProgressChanged;
     event EventHandler? BatchCompleted;
     event EventHandler<string>? SessionCancelled;
     event EventHandler<string>? PeerDisconnected;

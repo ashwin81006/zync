@@ -26,6 +26,11 @@ public class SignalRConnectionService : IConnectionService
     public event EventHandler<BatchMetadataDto>? BatchApprovalRequested;
     public event EventHandler<TransferApprovedDto>? BatchApproved;
     public event EventHandler<UploadedItemDto>? ItemAvailable;
+    public event EventHandler<TransferProgressDto>? ReceiveProgressChanged
+    {
+        add { }
+        remove { }
+    }
     public event EventHandler? BatchCompleted;
     public event EventHandler<string>? SessionCancelled;
     public event EventHandler<string>? PeerDisconnected;
