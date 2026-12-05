@@ -75,5 +75,9 @@ secrets.json
 Thumbs.db
 desktop.ini
 
-# Local helper scripts
+# Local helper scripts & packaged outputs
 zync.bat
+Zync.apk
+Zync-Windows/
+Zync-Windows.zip
+Zync-Android-Temp/

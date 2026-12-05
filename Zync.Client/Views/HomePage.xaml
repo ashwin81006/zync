@@ -26,7 +26,6 @@
                     <Setter TargetName="LeftPanelDivider" Property="VisualElement.IsVisible" Value="False" />
                     <Setter TargetName="DesktopActionsHeader" Property="VisualElement.IsVisible" Value="False" />
                     <Setter TargetName="DesktopWorkflowCard" Property="VisualElement.IsVisible" Value="False" />
-                    <Setter TargetName="DesktopQrPanel" Property="VisualElement.IsVisible" Value="False" />
 
                     <Setter TargetName="HeaderBar" Property="Grid.Row" Value="0" />
                     <Setter TargetName="HeaderBar" Property="Grid.Column" Value="0" />
@@ -67,7 +66,6 @@
                     <Setter TargetName="LeftPanelDivider" Property="VisualElement.IsVisible" Value="True" />
                     <Setter TargetName="DesktopActionsHeader" Property="VisualElement.IsVisible" Value="True" />
                     <Setter TargetName="DesktopWorkflowCard" Property="VisualElement.IsVisible" Value="True" />
-                    <Setter TargetName="DesktopQrPanel" Property="VisualElement.IsVisible" Value="True" />
 
                     <Setter TargetName="HeaderBar" Property="Grid.Row" Value="0" />
                     <Setter TargetName="HeaderBar" Property="Grid.Column" Value="0" />
@@ -269,7 +267,7 @@
                 x:Name="RightWorkspace"
                 Grid.Row="2"
                 Grid.Column="0"
-                RowDefinitions="Auto,Auto,Auto,*"
+                RowDefinitions="Auto,Auto,Auto"
                 RowSpacing="16">
 
                 <!-- Desktop Top Bar inside Right Workspace -->
@@ -505,61 +503,6 @@
                                 TextColor="#3B82F6" />
                         </Border>
                     </Grid>
-                </Border>
-
-                <!-- Desktop Receive QR Preview Panel -->
-                <Border
-                    x:Name="DesktopQrPanel"
-                    Grid.Row="3"
-                    IsVisible="False"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource ZyncCardBgLight}, Dark={StaticResource ZyncCardBgDark}}"
-                    Stroke="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
-                    StrokeThickness="1"
-                    Padding="24"
-                    StrokeShape="RoundRectangle 18">
-                    <Border.Shadow>
-                        <Shadow Brush="#0F172A" Offset="0,4" Radius="14" Opacity="0.04" />
-                    </Border.Shadow>
-
-                    <VerticalStackLayout
-                        Spacing="12"
-                        HorizontalOptions="Center"
-                        VerticalOptions="Center">
-                        <Border
-                            WidthRequest="136"
-                            HeightRequest="136"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource ZyncPageBgLight}, Dark={StaticResource ZyncSurfaceDark}}"
-                            Stroke="{AppThemeBinding Light={StaticResource ZyncBorderLight}, Dark={StaticResource ZyncBorderDark}}"
-                            StrokeThickness="1.5"
-                            StrokeDashArray="6,4"
-                            StrokeShape="RoundRectangle 16"
-                            HorizontalOptions="Center">
-                            <VerticalStackLayout
-                                Spacing="8"
-                                HorizontalOptions="Center"
-                                VerticalOptions="Center">
-                                <Path
-                                    Data="M3,11H11V3H3V11ZM5,5H9V9H5V5ZM3,21H11V13H3V21ZM5,15H9V19H5V15ZM13,3V11H21V3H13ZM19,9H15V5H19V9ZM13,13H15V15H13V13ZM15,15H17V17H15V15ZM17,13H19V15H17V13ZM19,15H21V17H19V15ZM17,17H19V19H17V17ZM19,19H21V21H19V19ZM15,19H17V21H15V19ZM13,17H15V19H13V17Z"
-                                    Fill="#94A3B8"
-                                    WidthRequest="44"
-                                    HeightRequest="44"
-                                    Aspect="Uniform"
-                                    HorizontalOptions="Center" />
-                                <Label
-                                    Text="QR preview"
-                                    FontSize="11"
-                                    FontAttributes="Bold"
-                                    TextColor="#64748B"
-                                    HorizontalOptions="Center" />
-                            </VerticalStackLayout>
-                        </Border>
-
-                        <Label
-                            Text="Tap Receive content above to generate a temporary QR code."
-                            FontSize="13"
-                            TextColor="#64748B"
-                            HorizontalTextAlignment="Center" />
-                    </VerticalStackLayout>
                 </Border>
 
             </Grid>
