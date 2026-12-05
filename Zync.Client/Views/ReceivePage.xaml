@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Zync.Client.Views.ReceivePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Receive Files">
+
+    <VerticalStackLayout
+        Padding="25"
+        Spacing="15"
+        VerticalOptions="Center">
+
+        <Label
+            Text="Receive files"
+            FontSize="28"
+            FontAttributes="Bold"
+            HorizontalOptions="Center" />
+
+        <Label
+            Text="QR code generation will be implemented here."
+            HorizontalOptions="Center" />
+
+    </VerticalStackLayout>
+
+</ContentPage>

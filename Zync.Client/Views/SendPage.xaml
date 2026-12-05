@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Zync.Client.Views.SendPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Send Files">
+
+    <VerticalStackLayout
+        Padding="25"
+        Spacing="15"
+        VerticalOptions="Center">
+
+        <Label
+            Text="Send files"
+            FontSize="28"
+            FontAttributes="Bold"
+            HorizontalOptions="Center" />
+
+        <Label
+            Text="File selection will be implemented here."
+            HorizontalOptions="Center" />
+
+    </VerticalStackLayout>
+
+</ContentPage>
