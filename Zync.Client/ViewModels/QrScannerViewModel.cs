@@ -10,22 +10,33 @@ public class QrScannerViewModel : BaseViewModel
     private readonly ISessionService _sessionService;
     private readonly IConnectionService _connectionService;
 
-    private bool _isCameraActive;
+    private bool _isMobileCameraActive;
+    private bool _isWindowsCameraActive;
     private bool _hasCameraPermission;
     private string? _errorMessage;
     private string _statusMessage = "Point your camera at the receiver's Zync QR code.";
 
-    public bool IsCameraActive
+    public bool IsMobileCameraActive
     {
-        get => _isCameraActive;
+        get => _isMobileCameraActive;
         set
         {
-            if (SetProperty(ref _isCameraActive, value))
+            if (SetProperty(ref _isMobileCameraActive, value))
                 OnPropertyChanged(nameof(ShowCameraUnavailableCard));
         }
     }
 
-    public bool ShowCameraUnavailableCard => !IsCameraActive;
+    public bool IsWindowsCameraActive
+    {
+        get => _isWindowsCameraActive;
+        set
+        {
+            if (SetProperty(ref _isWindowsCameraActive, value))
+                OnPropertyChanged(nameof(ShowCameraUnavailableCard));
+        }
+    }
+
+    public bool ShowCameraUnavailableCard => !IsMobileCameraActive && !IsWindowsCameraActive;
 
     public bool HasCameraPermission
     {
@@ -75,16 +86,30 @@ public class QrScannerViewModel : BaseViewModel
             status = await Permissions.RequestAsync<Permissions.Camera>();
 
         HasCameraPermission = status == PermissionStatus.Granted;
-        IsCameraActive = HasCameraPermission;
+        IsMobileCameraActive = HasCameraPermission;
+        IsWindowsCameraActive = false;
 
         StatusMessage = HasCameraPermission
             ? "Point your camera at the receiver's Zync QR code."
             : "Camera permission was denied. Enable camera access in settings to scan QR codes.";
+#elif WINDOWS
+        IsMobileCameraActive = false;
+        HasCameraPermission = true;
+        IsWindowsCameraActive = true;
+        StatusMessage = "Point your laptop webcam at the receiver's Zync QR code.";
 #else
         HasCameraPermission = false;
-        IsCameraActive = false;
-        StatusMessage = "Camera scanning is available on mobile devices. Please use your phone to scan a QR code.";
+        IsMobileCameraActive = false;
+        IsWindowsCameraActive = false;
+        StatusMessage = "Camera scanning is not supported on this platform.";
 #endif
+    }
+
+    public void SetWindowsCameraUnavailable(string reason)
+    {
+        IsWindowsCameraActive = false;
+        HasCameraPermission = false;
+        StatusMessage = reason;
     }
 
     public async Task<bool> ProcessScannedPayloadAsync(string? rawPayload)
@@ -106,8 +131,9 @@ public class QrScannerViewModel : BaseViewModel
 
         try
         {
-            IsCameraActive = false;
-            StatusMessage = $"QR detected — connecting to {result.Payload.ServerUrl}...";
+            IsMobileCameraActive = false;
+            IsWindowsCameraActive = false;
+            StatusMessage = "QR detected — connecting...";
 
             await _connectionService.JoinAsSenderAsync(
                 result.Payload.ServerUrl,
@@ -125,7 +151,11 @@ public class QrScannerViewModel : BaseViewModel
         {
             ErrorMessage = ex.Message;
             StatusMessage = "Scan failed. Try again.";
-            IsCameraActive = HasCameraPermission;
+#if ANDROID || IOS
+            IsMobileCameraActive = HasCameraPermission;
+#elif WINDOWS
+            IsWindowsCameraActive = HasCameraPermission;
+#endif
             return false;
         }
     }

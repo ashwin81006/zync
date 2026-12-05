@@ -14,7 +14,7 @@ public class SessionService : ISessionService
         [SessionState.Paired] = [SessionState.AwaitingApproval, SessionState.Failed, SessionState.Cancelled],
         [SessionState.AwaitingApproval] = [SessionState.Approved, SessionState.Failed, SessionState.Cancelled],
         [SessionState.Approved] = [SessionState.Transferring, SessionState.Failed, SessionState.Cancelled],
-        [SessionState.Transferring] = [SessionState.Verifying, SessionState.Failed, SessionState.Cancelled],
+        [SessionState.Transferring] = [SessionState.Verifying, SessionState.Completed, SessionState.Failed, SessionState.Cancelled],
         [SessionState.Verifying] = [SessionState.Completed, SessionState.Failed, SessionState.Cancelled],
         [SessionState.Completed] = [SessionState.Disconnected, SessionState.Idle],
         [SessionState.Failed] = [SessionState.Disconnected, SessionState.Idle],
@@ -175,7 +175,7 @@ public class SessionService : ISessionService
         TransferSession snapshot;
         lock (_syncLock)
         {
-            if (_currentSession.State == SessionState.Verifying)
+            if (_currentSession.State is SessionState.Transferring or SessionState.Verifying)
                 TransitionInternal(SessionState.Completed);
 
             if (_currentSession.State == SessionState.Completed)

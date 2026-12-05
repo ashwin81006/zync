@@ -12,6 +12,7 @@ public class ReceiveViewModel : BaseViewModel
     private readonly IQrService _qrService;
     private readonly IConnectionService _connectionService;
     private readonly ITransferService _transferService;
+    private readonly IStorageService _storageService;
 
     private CancellationTokenSource? _receiveCts;
     private TransferApprovedDto? _activeApproval;
@@ -74,11 +75,17 @@ public class ReceiveViewModel : BaseViewModel
         set
         {
             if (SetProperty(ref _hasActiveSession, value))
+            {
                 OnPropertyChanged(nameof(CanStartSession));
+                OnPropertyChanged(nameof(ShowStartButton));
+                OnPropertyChanged(nameof(ShowReceiveMoreButton));
+            }
         }
     }
 
     public bool CanStartSession => !HasActiveSession;
+    public bool ShowStartButton => CanStartSession && !HasReceivedItems;
+    public bool ShowReceiveMoreButton => CanStartSession && HasReceivedItems;
 
     public bool IsBusy
     {
@@ -119,6 +126,7 @@ public class ReceiveViewModel : BaseViewModel
 
     public bool HasPendingBatch => PendingBatch is not null;
     public bool HasReceivedItems => ReceivedItems.Count > 0;
+    public bool HasSavedFiles => ReceivedItems.Any(i => !string.IsNullOrWhiteSpace(i.SavedFilePath));
 
     public string PendingBatchSummary => PendingBatch is null
         ? string.Empty
@@ -129,18 +137,22 @@ public class ReceiveViewModel : BaseViewModel
     public ICommand ApproveBatchCommand { get; }
     public ICommand RejectBatchCommand { get; }
     public ICommand CopyReceivedTextCommand { get; }
-    public ICommand OpenReceivedItemCommand { get; }
+    public ICommand SaveAllToFolderCommand { get; }
+    public ICommand ReceiveMoreCommand { get; }
+    public ICommand GoBackCommand { get; }
 
     public ReceiveViewModel(
         ISessionService sessionService,
         IQrService qrService,
         IConnectionService connectionService,
-        ITransferService transferService)
+        ITransferService transferService,
+        IStorageService storageService)
     {
         _sessionService = sessionService;
         _qrService = qrService;
         _connectionService = connectionService;
         _transferService = transferService;
+        _storageService = storageService;
 
         _sessionService.SessionChanged += OnSessionChanged;
         _connectionService.PeerPaired += OnPeerPaired;
@@ -154,7 +166,9 @@ public class ReceiveViewModel : BaseViewModel
         ApproveBatchCommand = new Command(async () => await ApproveBatchAsync());
         RejectBatchCommand = new Command(async () => await RejectBatchAsync());
         CopyReceivedTextCommand = new Command<ReceivedItemResult>(async item => await CopyReceivedTextAsync(item));
-        OpenReceivedItemCommand = new Command<ReceivedItemResult>(async item => await OpenReceivedItemAsync(item));
+        SaveAllToFolderCommand = new Command(async () => await SaveAllToFolderAsync());
+        ReceiveMoreCommand = new Command(ResetForMoreFiles);
+        GoBackCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
 
         SyncFromSession(_sessionService.CurrentSession);
     }
@@ -168,7 +182,7 @@ public class ReceiveViewModel : BaseViewModel
         PendingBatch = null;
         IncomingItems.Clear();
         ReceivedItems.Clear();
-        OnPropertyChanged(nameof(HasReceivedItems));
+        NotifyReceivedItemsChanged();
 
         try
         {
@@ -223,7 +237,7 @@ public class ReceiveViewModel : BaseViewModel
             PendingBatch = null;
             IncomingItems.Clear();
             ReceivedItems.Clear();
-            OnPropertyChanged(nameof(HasReceivedItems));
+            NotifyReceivedItemsChanged();
 
             _receiveCts = new CancellationTokenSource();
             IsReceiving = true;
@@ -332,7 +346,7 @@ public class ReceiveViewModel : BaseViewModel
                     _receiveCts.Token);
 
                 ReceivedItems.Add(result);
-                OnPropertyChanged(nameof(HasReceivedItems));
+                NotifyReceivedItemsChanged();
 
                 ReceiveProgress = Math.Clamp((double)ReceivedItems.Count / Math.Max(_expectedItems.Count, 1), 0, 1);
                 ReceiveProgressText = $"Verified {ReceivedItems.Count} of {_expectedItems.Count}";
@@ -398,29 +412,36 @@ public class ReceiveViewModel : BaseViewModel
         InstructionLabel = "Copied to clipboard.";
     }
 
-    private async Task OpenReceivedItemAsync(ReceivedItemResult? item)
+    private async Task SaveAllToFolderAsync()
     {
-        if (item is null)
-            return;
+        ErrorMessage = null;
 
         try
         {
-            if (item.Type == TransferItemType.Link && !string.IsNullOrWhiteSpace(item.TextContent))
-            {
-                await Launcher.Default.OpenAsync(item.TextContent);
-            }
-            else if (!string.IsNullOrWhiteSpace(item.SavedFilePath) && File.Exists(item.SavedFilePath))
-            {
-                await Launcher.Default.OpenAsync(new OpenFileRequest
-                {
-                    File = new ReadOnlyFile(item.SavedFilePath)
-                });
-            }
+            var chosenFolder = await _storageService.SaveItemsToChosenFolderAsync(ReceivedItems);
+            if (!string.IsNullOrWhiteSpace(chosenFolder))
+                InstructionLabel = $"Saved all files to: {chosenFolder}";
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not open item: {ex.Message}";
+            ErrorMessage = $"Could not save files: {ex.Message}";
         }
+    }
+
+    private void ResetForMoreFiles()
+    {
+        ErrorMessage = null;
+        ReceivedItems.Clear();
+        NotifyReceivedItemsChanged();
+        SyncFromSession(_sessionService.CurrentSession);
+    }
+
+    private void NotifyReceivedItemsChanged()
+    {
+        OnPropertyChanged(nameof(HasReceivedItems));
+        OnPropertyChanged(nameof(HasSavedFiles));
+        OnPropertyChanged(nameof(ShowStartButton));
+        OnPropertyChanged(nameof(ShowReceiveMoreButton));
     }
 
     private void ResetTransferBuffers()

@@ -11,6 +11,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<ServerSessionManager>();
+builder.Services.AddHostedService<UdpDiscoveryService>();
 
 var app = builder.Build();
 

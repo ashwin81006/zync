@@ -23,6 +23,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     private TransferBatch? _preparedBatch;
     private bool _hasActiveSenderSession;
     private bool _isTransferring;
+    private bool _batchCompletedByReceiver;
     private double _transferProgress;
     private string _transferProgressText = string.Empty;
 
@@ -64,6 +65,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
             {
                 OnPropertyChanged(nameof(IsBinaryMode));
                 OnPropertyChanged(nameof(CanEditBatch));
+                OnPropertyChanged(nameof(ShowClearButton));
             }
         }
     }
@@ -125,6 +127,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     public string FormattedTotalSize => TransferItem.FormatBytes(TotalSizeBytes);
     public bool HasItems => SelectedItems.Count > 0;
     public bool IsEmpty => SelectedItems.Count == 0;
+    public bool ShowClearButton => HasItems && CanEditBatch;
     public string ItemCountLabel => ItemCount == 1 ? "1 item in batch" : $"{ItemCount} items in batch";
 
     public bool IsBusy
@@ -175,6 +178,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
     public ICommand ClearBatchCommand { get; }
     public ICommand PrepareAndScanCommand { get; }
     public ICommand CancelSessionCommand { get; }
+    public ICommand GoBackCommand { get; }
 
     public SendViewModel(
         IFileSelectionService fileSelectionService,
@@ -198,6 +202,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         ClearBatchCommand = new Command(ClearBatch);
         PrepareAndScanCommand = new Command(async () => await PrepareAndScanAsync());
         CancelSessionCommand = new Command(async () => await CancelSessionAsync());
+        GoBackCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -256,6 +261,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
                 PreparedBatch is null)
                 return;
 
+            _batchCompletedByReceiver = false;
             _sessionService.TransitionTo(SessionState.Approved);
             _sessionService.TransitionTo(SessionState.Transferring);
 
@@ -282,10 +288,13 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
                     progress,
                     _transferCts.Token);
 
-                _sessionService.TransitionTo(SessionState.Verifying);
-                TransferProgress = 1;
-                TransferProgressText = "Waiting for receiver verification...";
-                StatusMessage = "All items sent — waiting for receiver to verify...";
+                if (!_batchCompletedByReceiver && _sessionService.CurrentSession.State == SessionState.Transferring)
+                {
+                    _sessionService.TransitionTo(SessionState.Verifying);
+                    TransferProgress = 1;
+                    TransferProgressText = "Waiting for receiver verification...";
+                    StatusMessage = "All items sent — waiting for receiver to verify...";
+                }
             }
             catch (OperationCanceledException)
             {
@@ -310,6 +319,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
             if (_sessionService.CurrentSession.Role != SessionRole.Sender)
                 return;
 
+            _batchCompletedByReceiver = true;
             _sessionService.CompleteAndCloseSession();
             _sessionService.ResetToIdle();
             await _connectionService.DisconnectAsync();
@@ -485,6 +495,7 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         OnPropertyChanged(nameof(FormattedTotalSize));
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowClearButton));
         OnPropertyChanged(nameof(ItemCountLabel));
     }
 }

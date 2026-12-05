@@ -1,4 +1,5 @@
 using Zync.Contracts.Enums;
+using Zync.Contracts.Models;
 
 namespace Zync.Client.Services;
 
@@ -36,6 +37,53 @@ public class StorageService : IStorageService
 
         File.Move(tempFilePath, destination);
         return destination;
+    }
+
+    public async Task<string?> SaveItemsToChosenFolderAsync(IEnumerable<ReceivedItemResult> items)
+    {
+        var fileItems = items
+            .Where(i => !string.IsNullOrWhiteSpace(i.SavedFilePath) && File.Exists(i.SavedFilePath))
+            .ToList();
+
+        if (fileItems.Count == 0)
+            return null;
+
+#if WINDOWS
+        var picker = new Windows.Storage.Pickers.FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var mauiWindow = Application.Current?.Windows.FirstOrDefault()?.Handler?.PlatformView as Microsoft.UI.Xaml.Window;
+        if (mauiWindow is not null)
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(mauiWindow);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+        }
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder is null || string.IsNullOrWhiteSpace(folder.Path))
+            return null;
+
+        foreach (var item in fileItems)
+        {
+            var fileName = SanitizeFileName(Path.GetFileName(item.SavedFilePath!));
+            var destination = GetUniquePath(folder.Path, fileName);
+            File.Copy(item.SavedFilePath!, destination, overwrite: false);
+        }
+
+        return folder.Path;
+#else
+        var shareFiles = fileItems
+            .Select(i => new ShareFile(i.SavedFilePath!))
+            .ToList();
+
+        await Share.Default.RequestAsync(new ShareMultipleFilesRequest
+        {
+            Title = "Save received files",
+            Files = shareFiles
+        });
+
+        return "Shared / exported";
+#endif
     }
 
     public void DeleteIfExists(string? path)

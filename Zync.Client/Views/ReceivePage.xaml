@@ -7,6 +7,7 @@
     xmlns:vm="clr-namespace:Zync.Client.ViewModels"
     x:DataType="vm:ReceiveViewModel"
     Title="Receive Content"
+    Shell.NavBarIsVisible="False"
     BackgroundColor="#F8FAFC">
 
     <ScrollView>
@@ -16,6 +17,33 @@
             MaximumWidthRequest="580"
             HorizontalOptions="Fill"
             VerticalOptions="Center">
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Button
+                    Text="←"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    Command="{Binding GoBackCommand}"
+                    BackgroundColor="White"
+                    TextColor="#0F172A"
+                    BorderColor="#E2E8F0"
+                    BorderWidth="1"
+                    WidthRequest="42"
+                    HeightRequest="42"
+                    MinimumWidthRequest="42"
+                    MinimumHeightRequest="42"
+                    Padding="0"
+                    CornerRadius="21"
+                    VerticalOptions="Center" />
+
+                <Label
+                    Grid.Column="1"
+                    Text="Receive content"
+                    FontSize="20"
+                    FontAttributes="Bold"
+                    TextColor="#0F172A"
+                    VerticalOptions="Center" />
+            </Grid>
 
             <Border
                 BackgroundColor="White"
@@ -206,11 +234,27 @@
                         StrokeShape="RoundRectangle 16"
                         HorizontalOptions="Fill">
                         <VerticalStackLayout Spacing="10">
-                            <Label
-                                Text="Received items"
-                                FontSize="15"
-                                FontAttributes="Bold"
-                                TextColor="#15803D" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label
+                                    Text="Received items"
+                                    FontSize="15"
+                                    FontAttributes="Bold"
+                                    TextColor="#15803D"
+                                    VerticalOptions="Center" />
+
+                                <Button
+                                    Grid.Column="1"
+                                    Text="Save all..."
+                                    IsVisible="{Binding HasSavedFiles}"
+                                    Command="{Binding SaveAllToFolderCommand}"
+                                    BackgroundColor="#2563EB"
+                                    TextColor="White"
+                                    FontSize="12"
+                                    FontAttributes="Bold"
+                                    Padding="14,8"
+                                    CornerRadius="10"
+                                    VerticalOptions="Center" />
+                            </Grid>
 
                             <CollectionView
                                 ItemsSource="{Binding ReceivedItems}"
@@ -218,7 +262,7 @@
                                 SelectionMode="None">
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="models:ReceivedItemResult">
-                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Padding="0,6">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,6">
                                             <Border
                                                 BackgroundColor="#EFF6FF"
                                                 StrokeThickness="0"
@@ -260,19 +304,6 @@
                                                 Padding="10,6"
                                                 CornerRadius="8"
                                                 VerticalOptions="Center" />
-
-                                            <Button
-                                                Grid.Column="3"
-                                                Text="Open"
-                                                IsVisible="{Binding CanOpen}"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ReceiveViewModel}}, Path=OpenReceivedItemCommand}"
-                                                CommandParameter="{Binding .}"
-                                                BackgroundColor="#2563EB"
-                                                TextColor="White"
-                                                FontSize="11"
-                                                Padding="10,6"
-                                                CornerRadius="8"
-                                                VerticalOptions="Center" />
                                         </Grid>
                                     </DataTemplate>
                                 </CollectionView.ItemTemplate>
@@ -296,8 +327,19 @@
 
                     <Button
                         Text="Start receiving"
-                        IsVisible="{Binding CanStartSession}"
+                        IsVisible="{Binding ShowStartButton}"
                         Command="{Binding StartSessionCommand}"
+                        BackgroundColor="#2563EB"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        Padding="22,12"
+                        HorizontalOptions="Center" />
+
+                    <Button
+                        Text="Receive more files"
+                        IsVisible="{Binding ShowReceiveMoreButton}"
+                        Command="{Binding ReceiveMoreCommand}"
                         BackgroundColor="#2563EB"
                         TextColor="White"
                         FontAttributes="Bold"

@@ -32,11 +32,134 @@ public class SignalRConnectionService : IConnectionService
 
     public async Task<RemoteSessionCreated> CreateReceiverSessionAsync()
     {
-        var serverUrl = DefaultServerUrl;
+        var serverUrl = await ResolveServerUrlAsync();
         await ConnectAsync(serverUrl);
 
         var response = await _hubConnection!.InvokeAsync<SessionCreatedDto>("CreateSession");
         return new RemoteSessionCreated(serverUrl, response.SessionId, response.SessionToken);
+    }
+
+    private async Task<string> ResolveServerUrlAsync()
+    {
+#if WINDOWS || MACCATALYST
+        var local = DetectLocalServerUrl();
+        _defaultServerUrl = local;
+        return local;
+#else
+        var discovered = await DiscoverServerViaUdpAsync();
+        if (!string.IsNullOrWhiteSpace(discovered))
+        {
+            _defaultServerUrl = discovered;
+            Preferences.Default.Set("zync_last_server_url", discovered);
+            return discovered;
+        }
+
+        var cached = Preferences.Default.Get("zync_last_server_url", string.Empty);
+        if (!string.IsNullOrWhiteSpace(cached))
+        {
+            _defaultServerUrl = cached;
+            return cached;
+        }
+
+        throw new InvalidOperationException("Could not find your PC on Wi-Fi. Ensure Zync.Server is running on your PC (port 5050/5051) and both devices are on the same network.");
+#endif
+    }
+
+    private static async Task<string?> DiscoverServerViaUdpAsync()
+    {
+        try
+        {
+            using var udp = new UdpClient(0);
+            udp.EnableBroadcast = true;
+
+            var requestBytes = System.Text.Encoding.UTF8.GetBytes("ZYNC_DISCOVER");
+            var targets = GetBroadcastEndpoints(5051);
+
+            foreach (var endpoint in targets)
+            {
+                try
+                {
+                    await udp.SendAsync(requestBytes, requestBytes.Length, endpoint);
+                }
+                catch
+                {
+                    // Ignore per-interface send errors
+                }
+            }
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            var result = await udp.ReceiveAsync(cts.Token);
+            var reply = System.Text.Encoding.UTF8.GetString(result.Buffer).Trim();
+
+            if (reply.StartsWith("ZYNC_SERVER|", StringComparison.Ordinal))
+            {
+                var portPart = reply["ZYNC_SERVER|".Length..];
+                if (int.TryParse(portPart, out int port))
+                    return $"http://{result.RemoteEndPoint.Address}:{port}";
+            }
+        }
+        catch
+        {
+            // Timed out or blocked
+        }
+
+        return null;
+    }
+
+    private static List<IPEndPoint> GetBroadcastEndpoints(int port)
+    {
+        var endpoints = new List<IPEndPoint>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        try
+        {
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up ||
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    continue;
+
+                foreach (var addr in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (addr.Address.AddressFamily != AddressFamily.InterNetwork ||
+                        IPAddress.IsLoopback(addr.Address))
+                        continue;
+
+                    byte[] ipBytes = addr.Address.GetAddressBytes();
+                    if (ipBytes[0] == 169 && ipBytes[1] == 254)
+                        continue;
+
+                    // Compute subnet broadcast (/24 fallback if IPv4Mask is unavailable on Android)
+                    byte[] maskBytes = [255, 255, 255, 0];
+                    try
+                    {
+                        if (addr.IPv4Mask is not null && !addr.IPv4Mask.Equals(IPAddress.Any))
+                            maskBytes = addr.IPv4Mask.GetAddressBytes();
+                    }
+                    catch
+                    {
+                        // Use /24 fallback
+                    }
+
+                    byte[] bcastBytes = new byte[4];
+                    for (int i = 0; i < 4; i++)
+                        bcastBytes[i] = (byte)(ipBytes[i] | ~maskBytes[i]);
+
+                    var bcastIp = new IPAddress(bcastBytes);
+                    if (seen.Add(bcastIp.ToString()))
+                        endpoints.Add(new IPEndPoint(bcastIp, port));
+                }
+            }
+        }
+        catch
+        {
+            // Fallback to global broadcast below
+        }
+
+        if (seen.Add(IPAddress.Broadcast.ToString()))
+            endpoints.Add(new IPEndPoint(IPAddress.Broadcast, port));
+
+        return endpoints;
     }
 
     public async Task JoinAsSenderAsync(string serverUrl, string sessionId, string sessionToken)
@@ -44,6 +167,7 @@ public class SignalRConnectionService : IConnectionService
         var targetUrl = string.IsNullOrWhiteSpace(serverUrl) ? DefaultServerUrl : serverUrl.TrimEnd('/');
         await ConnectAsync(targetUrl);
         await _hubConnection!.InvokeAsync("JoinSession", sessionId, sessionToken);
+        Preferences.Default.Set("zync_last_server_url", targetUrl);
     }
 
     public async Task SubmitBatchAsync(BatchMetadataDto batch)

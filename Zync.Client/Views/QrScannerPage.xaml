@@ -7,19 +7,47 @@
     xmlns:vm="clr-namespace:Zync.Client.ViewModels"
     x:DataType="vm:QrScannerViewModel"
     Title="Scan QR Code"
+    Shell.NavBarIsVisible="False"
     BackgroundColor="#F8FAFC">
 
     <ScrollView>
         <VerticalStackLayout
             Padding="24"
             Spacing="18"
-            MaximumWidthRequest="560"
+            MaximumWidthRequest="580"
             HorizontalOptions="Fill"
             VerticalOptions="Center">
 
-            <!-- Camera Viewfinder (active on Android/iOS when camera permission granted) -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Button
+                    Text="←"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    Command="{Binding CancelCommand}"
+                    BackgroundColor="White"
+                    TextColor="#0F172A"
+                    BorderColor="#E2E8F0"
+                    BorderWidth="1"
+                    WidthRequest="42"
+                    HeightRequest="42"
+                    MinimumWidthRequest="42"
+                    MinimumHeightRequest="42"
+                    Padding="0"
+                    CornerRadius="21"
+                    VerticalOptions="Center" />
+
+                <Label
+                    Grid.Column="1"
+                    Text="Scan QR code"
+                    FontSize="20"
+                    FontAttributes="Bold"
+                    TextColor="#0F172A"
+                    VerticalOptions="Center" />
+            </Grid>
+
+            <!-- Mobile Camera Viewfinder (Android/iOS) -->
             <Border
-                IsVisible="{Binding IsCameraActive}"
+                IsVisible="{Binding IsMobileCameraActive}"
                 HeightRequest="320"
                 BackgroundColor="#0F172A"
                 Stroke="#334155"
@@ -27,11 +55,24 @@
                 StrokeShape="RoundRectangle 20">
                 <zxing:CameraBarcodeReaderView
                     x:Name="BarcodeReader"
-                    IsDetecting="{Binding IsCameraActive}"
+                    IsDetecting="{Binding IsMobileCameraActive}"
                     BarcodesDetected="OnBarcodesDetected" />
             </Border>
 
-            <!-- Camera Unavailable Card (Windows / denied permission) -->
+            <!-- Windows Laptop Webcam Viewfinder -->
+            <Border
+                IsVisible="{Binding IsWindowsCameraActive}"
+                HeightRequest="320"
+                BackgroundColor="#0F172A"
+                Stroke="#334155"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 20">
+                <Image
+                    x:Name="WindowsCameraPreview"
+                    Aspect="AspectFill" />
+            </Border>
+
+            <!-- Camera Unavailable Card -->
             <Border
                 IsVisible="{Binding ShowCameraUnavailableCard}"
                 BackgroundColor="White"
@@ -74,7 +115,14 @@
 
             <!-- Active Camera Status -->
             <Label
-                IsVisible="{Binding IsCameraActive}"
+                IsVisible="{Binding IsMobileCameraActive}"
+                Text="{Binding StatusMessage}"
+                FontSize="13"
+                TextColor="#475569"
+                HorizontalTextAlignment="Center" />
+
+            <Label
+                IsVisible="{Binding IsWindowsCameraActive}"
                 Text="{Binding StatusMessage}"
                 FontSize="13"
                 TextColor="#475569"

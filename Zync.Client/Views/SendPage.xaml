@@ -7,6 +7,7 @@
     xmlns:vm="clr-namespace:Zync.Client.ViewModels"
     x:DataType="vm:SendViewModel"
     Title="{Binding PageTitle}"
+    Shell.NavBarIsVisible="False"
     BackgroundColor="#F8FAFC">
 
     <Grid
@@ -17,8 +18,25 @@
         HorizontalOptions="Fill">
 
         <!-- Header & Mode-Specific Primary Action -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Button
+                Text="←"
+                FontSize="18"
+                FontAttributes="Bold"
+                Command="{Binding GoBackCommand}"
+                BackgroundColor="White"
+                TextColor="#0F172A"
+                BorderColor="#E2E8F0"
+                BorderWidth="1"
+                WidthRequest="42"
+                HeightRequest="42"
+                MinimumWidthRequest="42"
+                MinimumHeightRequest="42"
+                Padding="0"
+                CornerRadius="21"
+                VerticalOptions="Center" />
+
+            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                 <Label
                     Text="{Binding PageTitle}"
                     FontSize="22"
@@ -36,10 +54,9 @@
             </VerticalStackLayout>
 
             <Button
-                Grid.Column="1"
+                Grid.Column="2"
                 Text="Clear"
-                IsVisible="{Binding HasItems}"
-                IsEnabled="{Binding CanEditBatch}"
+                IsVisible="{Binding ShowClearButton}"
                 Command="{Binding ClearBatchCommand}"
                 BackgroundColor="White"
                 TextColor="#475569"
@@ -50,7 +67,7 @@
                 VerticalOptions="Center" />
 
             <Button
-                Grid.Column="2"
+                Grid.Column="3"
                 Text="{Binding PickerButtonText}"
                 IsVisible="{Binding IsBinaryMode}"
                 Command="{Binding PickBinaryItemsCommand}"
