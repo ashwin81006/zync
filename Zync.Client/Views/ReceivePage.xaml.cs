@@ -17,6 +17,6 @@ public partial class ReceivePage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        _viewModel.CleanupIfWaiting();
+        _viewModel.CleanupOnExit();
     }
 }

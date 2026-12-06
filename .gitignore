@@ -77,7 +77,7 @@ desktop.ini
 
 # Local helper scripts & packaged outputs
 zync.bat
-Zync.apk
+zync.apk
 Zync-Windows/
-Zync-Windows.zip
+zync-pc.zip
 Zync-Android-Temp/

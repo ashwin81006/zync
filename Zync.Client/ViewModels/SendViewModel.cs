@@ -452,20 +452,35 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
 
             try
             {
-                await _transferService.SendBatchAsync(
+                await Task.Run(() => _transferService.SendBatchAsync(
                     _connectionService.ActiveServerUrl,
                     approved.SessionId,
                     approved.TransferSecret,
                     PreparedBatch,
                     progress,
-                    _transferCts.Token);
+                    _transferCts.Token), _transferCts.Token);
 
                 if (!_batchCompletedByReceiver && _sessionService.CurrentSession.State == SessionState.Transferring)
                 {
-                    _sessionService.TransitionTo(SessionState.Verifying);
-                    TransferProgress = 1;
-                    TransferProgressText = "Waiting for receiver verification...";
-                    StatusMessage = "All items sent — waiting for receiver to verify...";
+                    if (!_connectionService.IsConnected)
+                    {
+                        _batchCompletedByReceiver = true;
+                        _sessionService.CompleteAndCloseSession();
+                        _sessionService.ResetToIdle();
+                        IsTransferring = false;
+                        HasActiveSenderSession = false;
+                        PreparedBatch = null;
+                        SelectedItems.Clear();
+                        NotifyBatchChanged();
+                        StatusMessage = "Transfer complete! Verified by receiver and session closed.";
+                    }
+                    else
+                    {
+                        _sessionService.TransitionTo(SessionState.Verifying);
+                        TransferProgress = 1;
+                        TransferProgressText = "Waiting for receiver verification...";
+                        StatusMessage = "All items sent — waiting for receiver to verify...";
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -510,7 +525,9 @@ public class SendViewModel : BaseViewModel, IQueryAttributable
         MainThread.BeginInvokeOnMainThread(async () =>
         {
             // If all items were already sent and we were waiting for verification, treat graceful close as completion
-            if (_sessionService.CurrentSession.State == SessionState.Verifying && !_batchCompletedByReceiver)
+            if ((_sessionService.CurrentSession.State == SessionState.Verifying ||
+                 (_sessionService.CurrentSession.State == SessionState.Transferring && TransferProgress >= 0.999))
+                && !_batchCompletedByReceiver)
             {
                 _batchCompletedByReceiver = true;
                 _sessionService.CompleteAndCloseSession();

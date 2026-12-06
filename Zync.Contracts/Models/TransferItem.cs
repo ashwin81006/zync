@@ -18,7 +18,9 @@ public class TransferItem
 
     public long SizeBytes { get; init; }
     public string FormattedSize => FormatBytes(SizeBytes);
-    public bool HasThumbnail => Type == TransferItemType.Image && !string.IsNullOrWhiteSpace(FullPath);
+    public bool HasThumbnail => Type == TransferItemType.Image &&
+        !string.IsNullOrWhiteSpace(FullPath) &&
+        !FullPath.StartsWith("content://", StringComparison.OrdinalIgnoreCase);
     public bool ShowBadge => !HasThumbnail;
 
     public string BadgeLabel => Type switch

@@ -26,6 +26,7 @@ public class ReceiveViewModel : BaseViewModel
     private bool _hasActiveSession;
     private bool _isBusy;
     private bool _isReceiving;
+    private bool _hasSavedReceivedItems;
     private double _receiveProgress;
     private string _receiveProgressText = string.Empty;
     private string _receiveSpeedText = string.Empty;
@@ -189,6 +190,7 @@ public class ReceiveViewModel : BaseViewModel
             return;
 
         ErrorMessage = null;
+        _hasSavedReceivedItems = false;
         PendingBatch = null;
         IncomingItems.Clear();
         ReceivedItems.Clear();
@@ -280,7 +282,7 @@ public class ReceiveViewModel : BaseViewModel
         }
     }
 
-    public void CleanupIfWaiting()
+    public void CleanupOnExit()
     {
         var session = _sessionService.CurrentSession;
         if (session.Role == SessionRole.Receiver && session.State == SessionState.WaitingForScan)
@@ -288,6 +290,12 @@ public class ReceiveViewModel : BaseViewModel
             _ = _connectionService.CancelSessionAsync("Left receive screen before pairing.");
             _sessionService.CancelSession("Left receive screen before pairing.");
             _sessionService.ResetToIdle();
+        }
+
+        // Only delete unsaved received files when no transfer is actively running
+        if (!IsReceiving && !_sessionService.CurrentSession.IsActive)
+        {
+            DeleteUnsavedReceivedFiles();
         }
     }
 
@@ -414,7 +422,11 @@ public class ReceiveViewModel : BaseViewModel
         MainThread.BeginInvokeOnMainThread(async () =>
         {
             if (!_sessionService.CurrentSession.IsActive)
+            {
+                IsReceiving = false;
+                ResetTransferBuffers();
                 return;
+            }
 
             _receiveCts?.Cancel();
             await _connectionService.DisconnectAsync();
@@ -445,7 +457,10 @@ public class ReceiveViewModel : BaseViewModel
         {
             var chosenFolder = await _storageService.SaveItemsToChosenFolderAsync(ReceivedItems);
             if (!string.IsNullOrWhiteSpace(chosenFolder))
+            {
+                _hasSavedReceivedItems = true;
                 InstructionLabel = $"Saved all files to: {chosenFolder}";
+            }
         }
         catch (Exception ex)
         {
@@ -456,9 +471,23 @@ public class ReceiveViewModel : BaseViewModel
     private void ResetForMoreFiles()
     {
         ErrorMessage = null;
+        DeleteUnsavedReceivedFiles();
         ReceivedItems.Clear();
+        _hasSavedReceivedItems = false;
         NotifyReceivedItemsChanged();
         SyncFromSession(_sessionService.CurrentSession);
+    }
+
+    private void DeleteUnsavedReceivedFiles()
+    {
+        if (_hasSavedReceivedItems || ReceivedItems.Count == 0)
+            return;
+
+        foreach (var item in ReceivedItems)
+            _storageService.DeleteIfExists(item.SavedFilePath);
+
+        ReceivedItems.Clear();
+        NotifyReceivedItemsChanged();
     }
 
     private void NotifyReceivedItemsChanged()
@@ -475,6 +504,10 @@ public class ReceiveViewModel : BaseViewModel
         _expectedItems.Clear();
         PendingBatch = null;
         IncomingItems.Clear();
+        IsReceiving = false;
+        ReceiveProgress = 0;
+        ReceiveProgressText = string.Empty;
+        ReceiveSpeedText = string.Empty;
     }
 
     private void OnSessionChanged(object? sender, TransferSession session)
@@ -485,6 +518,13 @@ public class ReceiveViewModel : BaseViewModel
     private void SyncFromSession(TransferSession session)
     {
         HasActiveSession = session.IsActive;
+        if (!session.IsActive)
+        {
+            IsReceiving = false;
+            ReceiveProgress = 0;
+            ReceiveProgressText = string.Empty;
+            ReceiveSpeedText = string.Empty;
+        }
         SessionStateLabel = session.State switch
         {
             SessionState.Idle => HasReceivedItems ? "Transfer complete" : "Ready to receive",
